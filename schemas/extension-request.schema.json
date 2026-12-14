@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kexi.dev/cppcode/schemas/extension-request.schema.json",
+  "title": "CppCode 拡張リクエスト v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "requestId", "workspace", "event", "command", "document", "selection"],
+  "properties": {
+    "apiVersion": {"const": 1},
+    "requestId": {"type": "string", "format": "uuid"},
+    "traceId": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "workspace": {"type": "string"},
+    "event": {"enum": ["command", "didSave"]},
+    "command": {"type": "string"},
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "language", "text", "revision"],
+      "properties": {"path": {"type": "string"}, "language": {"type": "string"}, "text": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}}
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {"start": {"type": "integer", "minimum": 0}, "end": {"type": "integer", "minimum": 0}}
+    }
+  },
+  "if": {"properties": {"event": {"const": "command"}}},
+  "then": {"properties": {"command": {"type": "string", "maxLength": 96, "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$", "not": {"pattern": "\\.\\."}}}},
+  "else": {"properties": {"command": {"const": ""}}}
+}

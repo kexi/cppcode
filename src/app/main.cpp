@@ -48,9 +48,11 @@ int main(int argc, char* argv[]) {
     cli.addVersionOption();
     cli.addOption(
         {"log-file", "構造化ログを JSON Lines で追記します。既定は標準エラーです。", "path"});
-    cli.addOption({"schema",
-                   "JSON Schema を出力して終了します。種類は request、response、log です。",
-                   "kind"});
+    cli.addOption(
+        {"schema",
+         "JSON Schema を出力して終了します。指定できる種類は "
+         "request、response、log、extension、extension-request、extension-response です。",
+         "kind"});
     cli.addOption({"new-window", "前回の作業を復元せずに起動します。"});
     cli.addOption({"disable-gpu", "この起動では CPU で描画します。"});
     cli.addOption({"disable-clangd", "clangd の起動を抑止します。"});
@@ -83,7 +85,8 @@ int main(int argc, char* argv[]) {
     cli.process(app);
     const bool schema = cli.isSet("schema");
     if (schema) {
-        const QStringList kinds{"log", "request", "response"};
+        const QStringList kinds{"log",       "request",           "response",
+                                "extension", "extension-request", "extension-response"};
         const auto kind = cli.value("schema");
         QFile file(":/schemas/" + kind + ".schema.json");
         const bool valid = kinds.contains(kind) && file.open(QIODevice::ReadOnly);

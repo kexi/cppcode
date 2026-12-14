@@ -201,8 +201,35 @@ private slots:
         QVERIFY(related);
     }
 
+    void correlatesThePluginProtocolWithTheCaller() {
+        const auto input =
+            request("new") + request("setText", {{"text", "change me"}}) +
+            request("select", {{"start", 0}, {"length", 6}}) +
+            request("command", {{"id", "extension.dev.kexi.cppcode.text-tools:upper"}},
+                    "extension-test") +
+            request("wait", {{"text", "CHANGE me"}, {"busy", false}});
+        const auto first = replies_.size();
+        execute(input, 0);
+        QCOMPARE(replies_.size() - first, 5);
+        const auto traceId = replies_.at(first + 3).value("traceId").toString();
+        bool started = false;
+        bool finished = false;
+        for (const auto& record : std::as_const(logs_)) {
+            const bool match = record.value("event").toString() == "extension.request" &&
+                               record.value("requestId").toString() == "extension-test";
+            if (!match)
+                continue;
+            QCOMPARE(record.value("traceId").toString(), traceId);
+            const auto attrs = record.value("attributes").toObject();
+            started |= !attrs.value("extensionRequestId").toString().isEmpty();
+            finished |= record.value("outcome").toString() == "ok";
+        }
+        QVERIFY(started && finished);
+    }
+
     void cliSchemasMatchThePublishedContracts() {
-        for (const QString& name : QStringList{"request", "response", "log"}) {
+        for (const QString& name : QStringList{"request", "response", "log", "extension",
+                                               "extension-request", "extension-response"}) {
             QProcess app;
             app.start(CPPCODE_EXECUTABLE, {"--schema", name});
             QVERIFY(app.waitForFinished(10000));
