@@ -28,6 +28,9 @@ add_library(workbench STATIC
     src/app/layout.cpp
     src/app/commands.cpp
     src/app/workspace.cpp
+    src/app/find_bar.cpp
+    src/app/search_panel.cpp
+    src/app/workspace_edit.cpp
     src/app/settings.cpp
     src/app/icons.cpp
     src/app/picker.cpp
@@ -92,6 +95,7 @@ if(BUILD_TESTING)
     cppcode_test(workbench_test)
     cppcode_test(clang_test)
     cppcode_test(extension_test)
+    cppcode_test(search_test)
     add_dependencies(extension_test text-tools)
     target_compile_definitions(extension_test PRIVATE CPPCODE_TEST_EXTENSIONS="${extension_root}")
 endif()

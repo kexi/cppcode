@@ -24,6 +24,13 @@ Buffer::Buffer(QString name, QObject* parent)
     });
 }
 
+Buffer::~Buffer() {
+    // QSyntaxHighlighter removes formats during destruction and can emit contentsChange
+    // after the diagnostic map has already been destroyed.
+    document.blockSignals(true);
+    highlighter.setDocument(nullptr);
+}
+
 QString Buffer::text() const {
     // toPlainText also converts non-breaking spaces to ASCII spaces, corrupting unedited source.
     return document.toRawText().replace(QChar::ParagraphSeparator, QChar('\n'));
@@ -80,6 +87,21 @@ void Buffer::changeMetadata(Encoding nextEncoding, Eol nextEol) {
     eol = nextEol;
     document.setModified(true);
     emit metadataChanged();
+}
+
+bool Buffer::edit(const QVector<Match>& edits) {
+    const bool valid = !edits.isEmpty() && validEdits(text(), edits);
+    if (!valid)
+        return false;
+    QTextCursor cursor(&document);
+    cursor.beginEditBlock();
+    for (auto it = edits.crbegin(); it != edits.crend(); ++it) {
+        cursor.setPosition(it->start);
+        cursor.setPosition(it->start + it->length, QTextCursor::KeepAnchor);
+        cursor.insertText(it->replacement);
+    }
+    cursor.endEditBlock();
+    return true;
 }
 
 void Buffer::replaceAll(const QString& replacement) {

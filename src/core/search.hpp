@@ -21,6 +21,12 @@ struct Match {
 QVector<Match> matches(const QString& text, const SearchQuery& query,
                        const QString& replacement = {}, int limit = 10000);
 QString replaced(QString text, const QVector<Match>& edits);
+bool validEdits(const QString& text, const QVector<Match>& edits);
+QByteArray textDigest(const QString& text);
+struct FileEdit {
+    QByteArray digest;
+    QVector<Match> edits;
+};
 int fuzzyScore(QStringView query, QStringView candidate);
 struct SearchHit {
     QString path;
@@ -28,6 +34,7 @@ struct SearchHit {
     int column;
     int length;
     QString preview;
+    QByteArray digest;
 };
 using Stop = std::shared_ptr<std::atomic_bool>;
 QStringList listFiles(const QString& root, const Stop& stop);

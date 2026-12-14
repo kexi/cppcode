@@ -26,6 +26,7 @@ class QTreeWidget;
 class QVBoxLayout;
 
 namespace cppcode {
+class FindBar;
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 public:
@@ -48,6 +49,8 @@ public:
         return files_;
     }
     void runCommand(const QString& id);
+    QHash<QString, QString> openTexts() const;
+    bool applyWorkspaceEdit(const QString& title, const QMap<QString, FileEdit>& changes);
 
 signals:
     void activeChanged(CodeEditor* current);
@@ -83,6 +86,7 @@ private:
     void createLayout();
     void createCommands();
     void createClangCommands();
+    void setupSearch();
     void setupExtensions();
     void loadExtensions();
     void refreshExtensions();
@@ -146,6 +150,7 @@ private:
     QSettings settings_;
     ClangTools clang_;
     Extensions extensions_;
+    FindBar* findBar_{};
     QTreeWidget* extensionList_{};
     QStringList extensionActions_;
     EditorOptions options_;

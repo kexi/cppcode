@@ -21,10 +21,6 @@ bool identifier(const QString& name) {
     static const QRegularExpression pattern(R"(^[a-zA-Z][a-zA-Z0-9_.-]{0,95}$)");
     return pattern.match(name).hasMatch() && !name.contains("..");
 }
-bool boundary(QStringView text, int point) {
-    return point >= 0 && point <= text.size() &&
-           (point == text.size() || !text.at(point).isLowSurrogate());
-}
 QString setting(const Extension& ext) {
     return "extensions/" + ext.id + (ext.builtin ? "/bundled" : "/digest");
 }
@@ -338,7 +334,6 @@ QString Extensions::apply(Buffer* file, const QJsonObject& response, const QStri
     const bool readOnly = !allowChanges && !changes.toArray().isEmpty();
     if (readOnly)
         return "保存イベントからの編集はできません。";
-    const auto text = file->text();
     QVector<Match> edits;
     const auto array = changes.toArray();
     for (const auto& value : array) {
@@ -346,22 +341,13 @@ QString Extensions::apply(Buffer* file, const QJsonObject& response, const QStri
         const int start = edit.value("start").toInt(-1);
         const int end = edit.value("end").toInt(-1);
         const auto replacement = edit.value("text");
-        const bool safe = boundary(text, start) && boundary(text, end) && start <= end &&
-                          replacement.isString() && replacement.toString().isValidUtf16() &&
-                          !replacement.toString().contains(QChar::Null);
+        const bool safe = start >= 0 && end >= start && replacement.isString();
         if (!safe)
             return "編集範囲または文字列が不正です。";
         edits.push_back({start, end - start, replacement.toString()});
     }
     std::sort(edits.begin(), edits.end(),
               [](const auto& a, const auto& b) { return a.start < b.start; });
-    for (int i = 1; i < edits.size(); ++i) {
-        const auto& prev = edits.at(i - 1);
-        const bool overlap =
-            prev.start + prev.length > edits.at(i).start || prev.start == edits.at(i).start;
-        if (overlap)
-            return "編集範囲が重複しています。";
-    }
     QVector<Diagnostic> diagnostics;
     const auto notes = items.toArray();
     for (const auto& value : notes) {
@@ -382,21 +368,9 @@ QString Extensions::apply(Buffer* file, const QJsonObject& response, const QStri
                                std::clamp(data.value("length").toInt(1), 1, block.length()),
                                severity, message.left(2048), source});
     }
-    const bool editing = !edits.isEmpty();
-    if (editing) {
-        const auto output = replaced(text, edits);
-        const bool tooLarge = output.toUtf8().size() > maxDocumentBytes;
-        if (tooLarge)
-            return "変更後のファイルが大きすぎます。";
-        QTextCursor cursor(&file->document);
-        cursor.beginEditBlock();
-        for (auto it = edits.crbegin(); it != edits.crend(); ++it) {
-            cursor.setPosition(it->start);
-            cursor.setPosition(it->start + it->length, QTextCursor::KeepAnchor);
-            cursor.insertText(it->replacement);
-        }
-        cursor.endEditBlock();
-    }
+    const bool rejected = !edits.isEmpty() && !file->edit(edits);
+    if (rejected)
+        return "編集範囲が重複しているか、変更後の文書が不正です。";
     const bool reporting = !items.isUndefined();
     if (reporting)
         file->setIssues("extension:" + source, diagnostics);

@@ -2,6 +2,7 @@
 #include "editor/code_editor.hpp"
 
 #include <QScrollBar>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -12,6 +13,18 @@ class EditorTest : public QObject {
 private slots:
     void initTestCase() {
         setTheme("Midnight");
+    }
+
+    void closingAnAnnotatedDocumentDoesNotEmitAnEdit() {
+        auto file = std::make_unique<Buffer>("main.cpp");
+        file->load("", TextFile{"int *p = 0;\n"});
+        file->highlighter.rehighlight();
+        file->setIssues("tidy", {{"", 1, 10, 1, Severity::Warning, "nullptr", "tidy"}});
+        QSignalSpy edits(&file->document, &QTextDocument::contentsChange);
+        QSignalSpy issues(file.get(), &Buffer::issuesChanged);
+        file.reset();
+        QCOMPARE(edits.size(), 0);
+        QCOMPARE(issues.size(), 0);
     }
 
     void splitSharesDocumentAndUndoStack() {
