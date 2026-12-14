@@ -45,6 +45,8 @@ private:
         QMetaObject::Connection change;
         int sent = -1;
         int version = 0;
+        bool parsed = false;
+        std::function<void()> firstCompletion;
     };
     void start(Buffer* file);
     void receive(const QJsonObject& message);
@@ -52,6 +54,7 @@ private:
     void call(const QString& method, const QJsonObject& params, Reply reply);
     void sync(const QString& path);
     void publish(const QJsonObject& params);
+    void releaseCompletion(const QString& path, int version);
     void finish(const QString& error);
     QString root_;
     QHash<QString, Document> documents_;

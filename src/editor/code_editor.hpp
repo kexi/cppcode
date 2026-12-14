@@ -44,6 +44,7 @@ public:
     int caretCount() const;
     void indent(bool outdent);
     void insertSnippet(const QString& body);
+    bool insertCompletion(Match insertion, QVector<Match> additional, bool snippet);
     QString word() const;
     QString prefix() const;
     QString renderer() const;
@@ -54,6 +55,7 @@ signals:
     void focused();
     void rendererChanged();
     void assistRequested(const QString& method, int position);
+    void completionCancelled();
     void contextCommand(const QString& id);
     void multiCursorChanged();
 
@@ -99,6 +101,8 @@ private:
     QImage rowImage(const QTextBlock& block, QRectF location, qreal scale, int width);
     bool handlePairs(QKeyEvent* event);
     bool editCarets(QKeyEvent* event);
+    void selectStop(int index);
+    bool advanceSnippet(bool backward);
     void newline();
     void selectLines(QTextCursor& cursor) const;
     void changeLines(const std::function<void(QStringList&)>& edit);
@@ -117,6 +121,8 @@ private:
     bool cursorOn_ = true;
     int executionLine_ = -1;
     QList<QTextCursor> carets_;
+    QList<QPair<QTextCursor, QTextCursor>> snippetStops_;
+    int snippetIndex_ = 0;
     QVector<Match> matches_;
     QHash<int, QVector<Diagnostic>> issues_;
     QHash<int, Formats> marks_;

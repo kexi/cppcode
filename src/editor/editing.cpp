@@ -1,11 +1,11 @@
 #include "editor/code_editor.hpp"
+#include "editor/snippet.hpp"
 
 #include <QApplication>
 #include <QClipboard>
 #include <QKeyEvent>
-#include <QRegularExpression>
 #include <QTextCursor>
-#include <limits>
+#include <utility>
 
 namespace cppcode {
 namespace {
@@ -326,41 +326,85 @@ bool CodeEditor::editCarets(QKeyEvent* event) {
 }
 
 void CodeEditor::insertSnippet(const QString& body) {
-    static const QRegularExpression placeholder(R"(\$(?:\{(\d+):([^}]*)\}|(\d+)))");
-    const auto indent = whitespace(textCursor().block().text());
-    auto source = body;
-    source.replace("\n", "\n" + indent);
-    source.replace("$TM_SELECTED_TEXT", selectedText(textCursor()));
-    auto it = placeholder.globalMatch(source);
-    auto cursor = textCursor();
-    const auto start = cursor.selectionStart();
-    int offset = 0;
-    int position = -1;
-    int length = 0;
-    int priority = std::numeric_limits<int>::max();
-    QString text;
-    while (it.hasNext()) {
-        const auto match = it.next();
-        text += source.mid(offset, match.capturedStart() - offset);
-        const auto id =
-            (match.captured(1).isEmpty() ? match.captured(3) : match.captured(1)).toInt();
-        const int rank = id == 0 ? 1000000 : id;
-        const bool first = rank < priority;
-        if (first) {
-            position = static_cast<int>(text.size());
-            length = static_cast<int>(match.captured(2).size());
-            priority = rank;
-        }
-        text += match.captured(2);
-        offset = static_cast<int>(match.capturedEnd());
+    const auto cursor = textCursor();
+    insertCompletion(
+        {cursor.selectionStart(), cursor.selectionEnd() - cursor.selectionStart(), body}, {}, true);
+}
+
+bool CodeEditor::insertCompletion(Match insertion, QVector<Match> additional, bool snippet) {
+    const bool blocked = isReadOnly() || !carets_.isEmpty();
+    if (blocked)
+        return false;
+    const auto cursor = textCursor();
+    QVector<Placeholder> stops;
+    insertion.replacement.replace("\r\n", "\n");
+    if (snippet) {
+        const auto expanded = expandSnippet(
+            insertion.replacement, whitespace(cursor.block().text()), selectedText(cursor));
+        const bool valid = expanded.has_value();
+        if (!valid)
+            return false;
+        insertion.replacement = expanded->text;
+        stops = expanded->stops;
     }
-    text += source.mid(offset);
-    cursor.insertText(text);
-    const bool hasCursor = position >= 0;
-    if (hasCursor)
-        select(start + position, length);
-    else
-        setTextCursor(cursor);
+    int start = insertion.start;
+    for (auto& edit : additional) {
+        edit.replacement.replace("\r\n", "\n");
+        const bool before = edit.start < insertion.start;
+        if (before)
+            start += static_cast<int>(edit.replacement.size()) - edit.length;
+    }
+    const int end = start + static_cast<int>(insertion.replacement.size());
+    additional.append(std::move(insertion));
+    std::sort(additional.begin(), additional.end(),
+              [](const Match& a, const Match& b) { return a.start < b.start; });
+    const bool applied = buffer_->edit(additional);
+    if (!applied)
+        return false;
+    completionTimer_.stop();
+    snippetStops_.clear();
+    snippetIndex_ = 0;
+    const bool plain = stops.isEmpty();
+    if (plain) {
+        select(end, 0);
+        return true;
+    }
+    for (const auto& stop : std::as_const(stops)) {
+        QTextCursor begin(document());
+        begin.setPosition(start + stop.start);
+        QTextCursor finish(begin);
+        finish.setPosition(start + stop.start + stop.length);
+        snippetStops_.append({begin, finish});
+    }
+    selectStop(0);
+    return true;
+}
+
+void CodeEditor::selectStop(int index) {
+    snippetStops_[snippetIndex_].first.setKeepPositionOnInsert(false);
+    snippetIndex_ = index;
+    auto& [start, end] = snippetStops_[index];
+    start.setKeepPositionOnInsert(true);
+    select(start.position(), end.position() - start.position());
+    const bool final = index + 1 == snippetStops_.size();
+    if (final)
+        snippetStops_.clear();
+}
+
+bool CodeEditor::advanceSnippet(bool backward) {
+    const bool idle = snippetStops_.isEmpty();
+    if (idle)
+        return false;
+    const auto& [start, end] = snippetStops_.at(snippetIndex_);
+    const auto cursor = textCursor();
+    const bool inside =
+        cursor.selectionStart() >= start.position() && cursor.selectionEnd() <= end.position();
+    if (!inside) {
+        snippetStops_.clear();
+        return false;
+    }
+    selectStop(std::max(0, snippetIndex_ + (backward ? -1 : 1)));
+    return true;
 }
 
 void CodeEditor::keyPressEvent(QKeyEvent* event) {
@@ -368,6 +412,8 @@ void CodeEditor::keyPressEvent(QKeyEvent* event) {
     const auto mods = event->modifiers();
     const bool escape = key == Qt::Key_Escape;
     if (escape) {
+        emit completionCancelled();
+        snippetStops_.clear();
         resetCarets();
         completionTimer_.stop();
         auto cursor = textCursor();
@@ -380,6 +426,9 @@ void CodeEditor::keyPressEvent(QKeyEvent* event) {
         QPlainTextEdit::keyPressEvent(event);
         return;
     }
+    const bool reset = event->matches(QKeySequence::Undo) || event->matches(QKeySequence::Redo);
+    if (reset)
+        snippetStops_.clear();
     const bool multi = !carets_.isEmpty();
     if (multi) {
         const bool handled = editCarets(event);
@@ -398,7 +447,11 @@ void CodeEditor::keyPressEvent(QKeyEvent* event) {
     const bool tab = key == Qt::Key_Tab && mods == Qt::NoModifier;
     const bool backward =
         key == Qt::Key_Backtab || (key == Qt::Key_Tab && mods == Qt::ShiftModifier);
-    if (tab || backward) {
+    const bool tabKey = tab || backward;
+    if (tabKey) {
+        const bool moved = advanceSnippet(backward);
+        if (moved)
+            return;
         const bool lines = textCursor().hasSelection() || backward;
         if (lines)
             indent(backward);
@@ -422,10 +475,16 @@ void CodeEditor::keyPressEvent(QKeyEvent* event) {
         }
     }
     QPlainTextEdit::keyPressEvent(event);
-    const bool request = !event->text().isEmpty() &&
-                         !(mods & (Qt::ControlModifier | Qt::MetaModifier)) &&
-                         (event->text() == "." || event->text() == ">" || event->text() == ":" ||
-                          (event->text().front().isLetterOrNumber() && prefix().size() >= 2));
+    const auto typed = event->text();
+    const bool punctuation =
+        typed == "." ||
+        (typed == ">" &&
+         textCursor().block().text().left(textCursor().positionInBlock()).endsWith("->")) ||
+        (typed == ":" &&
+         textCursor().block().text().left(textCursor().positionInBlock()).endsWith("::"));
+    const bool request =
+        !event->text().isEmpty() && !(mods & (Qt::ControlModifier | Qt::MetaModifier)) &&
+        (punctuation || (event->text().front().isLetterOrNumber() && prefix().size() >= 2));
     if (request)
         completionTimer_.start();
 }

@@ -177,6 +177,7 @@ CodeEditor* MainWindow::attach(Buffer* file, QTabWidget* group) {
     connect(view, &CodeEditor::rendererChanged, this, &MainWindow::status);
     connect(view, &CodeEditor::assistRequested, this,
             [this, view](const QString& method, int p) { languageRequest(method, view, p, true); });
+    connect(view, &CodeEditor::completionCancelled, this, [this] { ++completionGeneration_; });
     connect(view, &CodeEditor::contextCommand, this, &MainWindow::runCommand);
     active_ = group;
     group->show();
