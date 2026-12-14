@@ -116,6 +116,7 @@ private:
     QTimer caretTimer_;
     QTimer hoverTimer_;
     QTimer completionTimer_;
+    trace::Context completionOrigin_;
     QPoint hoverPoint_;
     bool composing_ = false;
     bool cursorOn_ = true;

@@ -143,7 +143,14 @@ void MainWindow::refreshIndex() {
     if (indexing_)
         indexing_->store(true);
     indexing_ = std::make_shared<std::atomic_bool>(false);
-    indexWatcher_.setFuture(QtConcurrent::run(listFiles, root_, indexing_));
+    indexWatcher_.setFuture(
+        QtConcurrent::run([root = root_, stop = indexing_, context = trace::current()] {
+            trace::Span job("workspace.index", {}, context);
+            const trace::Scope scope(job.context());
+            auto files = listFiles(root, stop);
+            job.finish(stop->load() ? "cancelled" : "ok", {{"count", files.size()}});
+            return files;
+        }));
 }
 
 void MainWindow::followFile() {

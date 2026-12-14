@@ -40,6 +40,7 @@ CodeEditor::CodeEditor(Buffer* buffer, const EditorOptions& options, QWidget* pa
     completionTimer_.setInterval(140);
     completionTimer_.setSingleShot(true);
     connect(&completionTimer_, &QTimer::timeout, this, [this] {
+        const trace::Scope scope(completionOrigin_);
         const bool eligible =
             hasFocus() && !composing_ && carets_.isEmpty() && snippetStops_.isEmpty();
         if (eligible)

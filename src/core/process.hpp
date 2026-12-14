@@ -1,4 +1,6 @@
 #pragma once
+#include "core/trace.hpp"
+
 #include <QProcess>
 #include <QTimer>
 #include <functional>
@@ -44,6 +46,8 @@ private:
     RunResult result_;
     Completion callback_;
     qsizetype limit_;
+    trace::Span span_;
+    QString outcome_;
 };
 
 enum class Severity { Error, Warning, Info };

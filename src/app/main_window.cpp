@@ -226,11 +226,14 @@ CodeEditor* MainWindow::newFile() {
 }
 
 CodeEditor* MainWindow::openFile(const QString& path, int line, int column, int length) {
+    trace::Span span("editor.open");
+    const trace::Scope scope(span.context());
     auto* file = findBuffer(path);
     const bool load = !file;
     if (load) {
         const auto result = readFile(path);
         if (!result) {
+            span.finish("error", {{"reason", "read"}});
             tell(QFileInfo(path).fileName() + "   " + result.error);
             return nullptr;
         }
@@ -255,6 +258,7 @@ CodeEditor* MainWindow::openFile(const QString& path, int line, int column, int 
         view->jump(line, column, length);
     if (!restoring_)
         addRecent(file->path);
+    span.finish("ok", {{"kind", load ? "load" : "reuse"}});
     return view;
 }
 

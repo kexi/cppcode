@@ -39,7 +39,10 @@ public:
         box->addWidget(tree_, 1);
         debounce_.setSingleShot(true);
         debounce_.setInterval(220);
-        connect(&debounce_, &QTimer::timeout, this, [this] { search(); });
+        connect(&debounce_, &QTimer::timeout, this, [this] {
+            const trace::Scope scope(origin_);
+            search();
+        });
         connect(fields_, &SearchFields::changed, this, [this] { schedule(); });
         connect(glob_, &QLineEdit::textChanged, this, [this] { schedule(); });
         connect(fields_, &SearchFields::submit, this, [this] { search(); });
@@ -110,8 +113,10 @@ private:
                                          : "検索中…");
         fields_->count->setToolTip(valid ? QString{} : query.expression().errorString());
         const bool run = ready && isVisible();
-        if (run)
+        if (run) {
+            origin_ = trace::current();
             debounce_.start();
+        }
     }
 
     void search() {
@@ -144,7 +149,14 @@ private:
                 files << it.key();
         }
         watcher->setFuture(
-            QtConcurrent::run(searchFiles, files, query, stop_, texts, glob_->text().trimmed()));
+            QtConcurrent::run([files, query, stop = stop_, texts, glob = glob_->text().trimmed(),
+                               context = trace::current()] {
+                trace::Span job("workspace.search", {}, context);
+                const trace::Scope scope(job.context());
+                auto hits = searchFiles(files, query, stop, texts, glob);
+                job.finish(stop->load() ? "cancelled" : "ok", {{"count", hits.size()}});
+                return hits;
+            }));
     }
 
     void display() {
@@ -219,6 +231,7 @@ private:
     QLineEdit* glob_{};
     QTreeWidget* tree_{};
     QTimer debounce_;
+    trace::Context origin_;
     Stop stop_;
     QVector<SearchHit> hits_;
 };

@@ -46,6 +46,7 @@ private:
         int sent = -1;
         int version = 0;
         bool parsed = false;
+        trace::Context context;
         std::function<void()> firstCompletion;
     };
     void start(Buffer* file);
@@ -58,7 +59,11 @@ private:
     void finish(const QString& error);
     QString root_;
     QHash<QString, Document> documents_;
-    QHash<int, Reply> requests_;
+    struct Request {
+        Reply callback;
+        std::shared_ptr<trace::Span> span;
+    };
+    QHash<int, Request> requests_;
     QList<std::function<void()>> deferred_;
     QPointer<Protocol> channel_;
     QTimer debounce_;

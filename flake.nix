@@ -60,13 +60,14 @@
                 ./CMakeLists.txt
                 ./src
                 ./tests
+                ./schemas
                 (pkgs.lib.fileset.maybeMissing ./plugins)
                 (pkgs.lib.fileset.maybeMissing ./examples)
               ];
             };
             nativeBuildInputs = native;
             buildInputs = libraries;
-            nativeCheckInputs = tools;
+            nativeCheckInputs = tools ++ [ pkgs.check-jsonschema ];
             doCheck = true;
             preCheck = ''
               export QT_QPA_PLATFORM=offscreen
@@ -95,6 +96,7 @@
                 lefthook
                 actionlint
                 gitleaks
+                check-jsonschema
                 pinact
                 nixfmt
                 shfmt
