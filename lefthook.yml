@@ -2,6 +2,9 @@ pre-commit:
   commands:
     secrets:
       run: gitleaks git --staged --redact --no-banner
+
+pre-push:
+  commands:
     workflows:
       glob: ".github/workflows/*.{yaml,yml}"
       run: just check-workflows

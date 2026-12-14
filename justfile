@@ -55,6 +55,6 @@ check-flake:
 # CI と共通のチェックを実行する
 check-all: check-justfile check-workflows check-flake test-app check-code
 
-# ローカルのコミット前チェックを有効化する
+# ローカルのコミット前とプッシュ前の検査を有効化する
 install-hooks:
     lefthook install

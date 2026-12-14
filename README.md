@@ -78,7 +78,9 @@ just check-code
 just check-all
 ```
 
-`just install-hooks` でコミット前の検査を有効にします。`nix fmt` で C++、Objective-C++、Nix と justfile をまとめて整形できます。コンパイルデータベースは `build/compile_commands.json` に生成されます。
+`just install-hooks` で Lefthook を有効にします。コミット前はステージ済みの差分を Gitleaks で検査します。プッシュ前に整形を検査し、変更対象に応じて clang-tidy、justfile の検査、actionlint と pinact を実行します。
+
+`nix fmt` で C++、Objective-C++、Nix と justfile をまとめて整形できます。コンパイルデータベースは `build/compile_commands.json` に生成されます。
 
 ## macOS のアクセシビリティ
 
