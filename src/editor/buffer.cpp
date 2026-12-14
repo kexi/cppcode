@@ -24,6 +24,13 @@ Buffer::Buffer(QString name, QObject* parent)
     });
 }
 
+Buffer::~Buffer() {
+    // QSyntaxHighlighter removes formats during destruction and can emit contentsChange
+    // after the diagnostic map has already been destroyed.
+    document.blockSignals(true);
+    highlighter.setDocument(nullptr);
+}
+
 QString Buffer::text() const {
     // toPlainText also converts non-breaking spaces to ASCII spaces, corrupting unedited source.
     return document.toRawText().replace(QChar::ParagraphSeparator, QChar('\n'));

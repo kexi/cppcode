@@ -12,6 +12,7 @@ class Buffer final : public QObject {
     Q_OBJECT
 public:
     explicit Buffer(QString name, QObject* parent = nullptr);
+    ~Buffer() override;
     QString text() const;
     QString title() const;
     QString name() const;
