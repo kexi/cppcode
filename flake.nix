@@ -46,6 +46,11 @@
             git
             ripgrep
           ];
+          executable =
+            if pkgs.stdenv.hostPlatform.isDarwin then
+              "Applications/cppcode.app/Contents/MacOS/cppcode"
+            else
+              "bin/cppcode";
           app = pkgs.stdenv.mkDerivation {
             pname = "cppcode";
             version = "0.1.0";
@@ -67,11 +72,20 @@
               export QT_QPA_PLATFORM=offscreen
               export HOME="$TMPDIR"
             '';
-            qtWrapperArgs = [ "--prefix PATH : ${pkgs.lib.makeBinPath tools}" ];
+            # The recursive hook also visits plugin executables and can crash in isMachO.
+            dontWrapQtApps = true;
+            preFixup = ''
+              wrapQtApp "$out/${executable}" --prefix PATH : ${pkgs.lib.makeBinPath tools}
+            '';
           };
         in
         {
           packages.default = app;
+          apps.default = {
+            type = "app";
+            program = "${app}/${executable}";
+            meta.description = "CppCode desktop editor";
+          };
           devShells.default = pkgs.mkShell {
             nativeBuildInputs =
               native
@@ -101,6 +115,7 @@
     in
     {
       packages = eachSystem (system: all.${system}.packages);
+      apps = eachSystem (system: all.${system}.apps);
       devShells = eachSystem (system: all.${system}.devShells);
       formatter = eachSystem (system: all.${system}.formatter);
       checks = eachSystem (system: all.${system}.checks);
