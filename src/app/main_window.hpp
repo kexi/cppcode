@@ -30,6 +30,8 @@ class QVBoxLayout;
 namespace cppcode {
 class FindBar;
 class Suggestions;
+class Terminal;
+class TerminalPanel;
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 public:
@@ -95,6 +97,9 @@ private:
     void createClangCommands();
     void setupSearch();
     void setupGit();
+    void setupTerminal();
+    Terminal* startTerminal(const QString& program, const QStringList& arguments,
+                            const QString& directory);
     void setupLanguage();
     void restartLanguage();
     void complete(CodeEditor* view, int position, bool automatic);
@@ -167,6 +172,7 @@ private:
     quint64 completionGeneration_ = 0;
     Extensions extensions_;
     GitRepository git_;
+    TerminalPanel* terminal_{};
     FindBar* findBar_{};
     QTreeWidget* extensionList_{};
     QStringList extensionActions_;

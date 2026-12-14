@@ -21,6 +21,11 @@ run-app *args: build-app
 test-app: build-app
     ctest --test-dir build --output-on-failure
 
+# 実際の擬似端末で対話入力と自動操作を検証する
+test-terminal: build-app
+    QT_QPA_PLATFORM=offscreen ./build/terminal_test
+    QT_QPA_PLATFORM=offscreen ./build/automation_test operatesTerminalAndCorrelatesItsExit
+
 # macOS の選択項目が行更新後もアクセシビリティ API から読めるか検証する
 test-accessibility: build-app
     QT_QPA_PLATFORM=cocoa ./build/accessibility_test

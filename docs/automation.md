@@ -76,6 +76,22 @@ UTF-8 の JSON を 1 行に 1 件送ります。1 行の上限は 1 MiB で空�
 - `text`、`selection`、`file`、`line`、`column`、`modified`、`focused` は完全一致です。
 - `contains`、`diagnostic`、`suggestion`、`outputContains` は部分一致です。`diagnostics` は件数です。
 - `visible`、`hidden` でウィジェットの表示状態を指定します。
-- `busy` は索引作成、整形・検査、clangd の要求送信や応答待ち、拡張の処理を表します。通知を受け取ったことを検証する場合は診断文や補完候補を直接条件にしてください。
+- `busy` は索引作成、整形・検査、clangd の要求送信や応答待ち、Git、拡張の処理を表します。通知を受け取ったことを検証する場合は診断文や補完候補を直接条件にしてください。
+
+## 統合ターミナルを操作する
+
+`terminalNew` は実際にユーザーのシェルを開きます。テスト用のディレクトリで実行し、信頼する入力だけを渡してください。`terminalContains` は選択した端末の履歴と画面内で部分一致を調べ、`terminalRunning` は実行中かどうかを検証します。対話中のシェルは `busy` に含めません。
+
+```jsonl
+{"id":"open-shell","method":"command","params":{"id":"terminalNew"}}
+{"method":"wait","params":{"visible":"terminalScreen","terminalRunning":true}}
+{"method":"insert","params":{"target":"terminalScreen","text":"printf 'reply=%d\\n' 42"}}
+{"method":"key","params":{"target":"terminalScreen","key":"Return"}}
+{"method":"wait","params":{"terminalContains":"reply=42"}}
+{"method":"widget","params":{"target":"terminalScreen"}}
+{"method":"command","params":{"id":"terminalClose"}}
+```
+
+ログは端末の起動と終了を同じ `traceId` で記録します。入力や画面出力はログに含めません。`widget` の応答には画面内の文字やスクロール履歴が含まれます。
 
 [リクエスト](../schemas/request.schema.json) と [応答](../schemas/response.schema.json) の JSON Schema はそれぞれ 1 行分を定義します。連続した JSON Lines ファイル全体を 1 オブジェクトとして渡すことはできません。

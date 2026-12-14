@@ -34,6 +34,8 @@ jobs:
         run: nix flake check --print-build-logs
       - name: Analyze C++ and Objective-C++ with clang-tidy
         run: nix develop --command just check-code
+      - name: Exercise native PTY and automation
+        run: nix develop --command just test-terminal
       - name: Verify Cocoa selection after model changes
         if: runner.os == 'macOS'
         run: nix develop --command just test-accessibility

@@ -25,6 +25,10 @@ add_library(workbench STATIC
     src/core/trace.cpp
     src/core/protocol.cpp
     src/platform/canvas.cpp
+    src/platform/pty.cpp
+    src/editor/terminal.cpp
+    src/editor/terminal_input.cpp
+    src/app/terminal_panel.cpp
     src/services/git.cpp
     src/app/git_panel.cpp
     src/services/clang_tools.cpp
@@ -120,6 +124,7 @@ if(BUILD_TESTING)
     endfunction()
     cppcode_test(core_test)
     cppcode_test(git_test)
+    cppcode_test(terminal_test)
     cppcode_test(trace_test)
     cppcode_test(automation_test)
     add_dependencies(automation_test cppcode)

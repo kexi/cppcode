@@ -118,6 +118,8 @@
         "hidden": {"type": "string", "minLength": 1, "maxLength": 256},
         "focused": {"type": "string", "minLength": 1, "maxLength": 256},
         "busy": {"type": "boolean"},
+        "terminalRunning": {"type": "boolean"},
+        "terminalContains": {"type": "string"},
         "outputContains": {"type": "string"}
       },
       "minProperties": 1,
@@ -140,6 +142,8 @@
         "hidden": {"type": "string", "minLength": 1, "maxLength": 256},
         "focused": {"type": "string", "minLength": 1, "maxLength": 256},
         "busy": {"type": "boolean"},
+        "terminalRunning": {"type": "boolean"},
+        "terminalContains": {"type": "string"},
         "outputContains": {"type": "string"},
         "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 60000}
       },

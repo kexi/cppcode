@@ -80,6 +80,7 @@
             doCheck = true;
             preCheck = ''
               export QT_QPA_PLATFORM=offscreen
+              export CPPCODE_PACKAGE_TEST=1
               export HOME="$TMPDIR"
               ${setupFonts}
             '';
