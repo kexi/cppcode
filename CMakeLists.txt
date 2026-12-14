@@ -18,11 +18,25 @@ add_library(workbench STATIC
     src/core/search.cpp
     src/core/process.cpp
     src/core/protocol.cpp
+    src/platform/canvas.cpp
 )
 target_include_directories(workbench PUBLIC src)
 target_link_libraries(workbench PUBLIC Qt6::Widgets Qt6::Concurrent PkgConfig::VTERM)
 target_compile_options(workbench PRIVATE -Wall -Wextra -Wpedantic)
 install(TARGETS workbench ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+if(APPLE)
+    option(CPPCODE_METAL4 "Use Metal 4 when available on this device" ON)
+    if(CPPCODE_METAL4)
+        enable_language(OBJCXX)
+        set_target_properties(workbench PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED YES)
+        target_sources(workbench PRIVATE src/platform/metal.mm)
+        set_source_files_properties(src/platform/metal.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+        target_link_libraries(workbench PRIVATE "-framework AppKit" "-framework Metal" "-framework QuartzCore")
+        target_compile_definitions(workbench PUBLIC CPPCODE_METAL4)
+    endif()
+else()
+    target_link_libraries(workbench PUBLIC util)
+endif()
 
 if(BUILD_TESTING)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
@@ -33,4 +47,5 @@ if(BUILD_TESTING)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
     endfunction()
     cppcode_test(core_test)
+    cppcode_test(canvas_test)
 endif()
