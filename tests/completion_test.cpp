@@ -43,7 +43,9 @@ private slots:
         const auto parsed = expandSnippet("\\$1 $TM_SELECTED_TEXT $"
                                           "{1:a\\}b} $0",
                                           "", "$2");
-        QVERIFY(parsed.has_value());
+        const bool valid = parsed.has_value();
+        if (!valid)
+            QFAIL("Snippet expansion failed");
         QCOMPARE(parsed->text, "$1 $2 a}b ");
         QCOMPARE(parsed->stops.size(), 2);
         QCOMPARE(parsed->stops.front().length, 3);
@@ -74,7 +76,7 @@ private slots:
         const auto entries =
             lsp::completions(file.document, QJsonArray{broken, entry}, text.size(), "vec");
         QCOMPARE(entries.size(), 1);
-        const auto candidate = entries.constFirst();
+        const auto& candidate = entries.constFirst();
         QVERIFY(
             view.insertCompletion(candidate.insertion, candidate.additional, candidate.snippet));
         QCOMPARE(file.text(), "#include <vector>\n/*🌟*/\nstd::vector<T>");
