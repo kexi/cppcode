@@ -102,6 +102,15 @@ void Buffer::setIssues(const QString& source, const QVector<Diagnostic>& issues)
     emit issuesChanged();
 }
 
+void Buffer::clearExtensionIssues(const QSet<QString>& enabled) {
+    const auto removed = issues_.removeIf([&](auto it) {
+        return it.key().startsWith("extension:") && !enabled.contains(it.key().mid(10));
+    });
+    const bool changed = removed > 0;
+    if (changed)
+        emit issuesChanged();
+}
+
 QVector<Diagnostic> Buffer::issues() const {
     QVector<Diagnostic> result;
     for (const auto& group : issues_)

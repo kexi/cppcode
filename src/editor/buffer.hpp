@@ -21,6 +21,7 @@ public:
     void replaceAll(const QString& replacement);
     void setIssues(const QString& source, const QVector<Diagnostic>& issues);
     QVector<Diagnostic> issues() const;
+    void clearExtensionIssues(const QSet<QString>& enabled);
     void toggleBreakpoint(int line);
     QList<int> breakpoints() const;
     void applyFont(const QFont& font, int spaces);

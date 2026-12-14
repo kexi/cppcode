@@ -29,6 +29,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     createLayout();
     createCommands();
     createClangCommands();
+    setupExtensions();
     updateRecentMenu();
     connect(&indexWatcher_, &QFutureWatcher<QStringList>::finished, this, [this] {
         const bool complete = indexing_ && !indexing_->load() && indexWatcher_.isFinished();

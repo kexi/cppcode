@@ -15,7 +15,7 @@ build-app: configure-build
 
 # フォルダーやファイルを指定してエディタを起動する
 run-app *args: build-app
-    {{ if os() == "macos" { "./build/cppcode.app/Contents/MacOS/cppcode" } else { "./build/cppcode" } }} "$@"
+    {{ if os() == "macos" { "./build/cppcode.app/Contents/MacOS/cppcode" } else { "./build/bin/cppcode" } }} "$@"
 
 # テストを実行する
 test-app: build-app

@@ -20,6 +20,8 @@ add_library(workbench STATIC
     src/core/protocol.cpp
     src/platform/canvas.cpp
     src/services/clang_tools.cpp
+    src/services/extensions.cpp
+    src/app/extension_commands.cpp
     src/app/clang_commands.cpp
     src/app/theme.cpp
     src/app/main_window.cpp
@@ -40,6 +42,21 @@ target_link_libraries(workbench PUBLIC Qt6::Widgets Qt6::Concurrent PkgConfig::V
 target_compile_options(workbench PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(cppcode MACOSX_BUNDLE src/app/main.cpp)
 target_link_libraries(cppcode PRIVATE workbench)
+if(APPLE)
+    set(extension_root "${CMAKE_BINARY_DIR}/cppcode.app/Contents/PlugIns/CppCode")
+else()
+    set_target_properties(cppcode PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+    set(extension_root "${CMAKE_BINARY_DIR}/libexec/cppcode/extensions")
+endif()
+add_executable(text-tools plugins/text-tools/main.cpp)
+target_link_libraries(text-tools PRIVATE Qt6::Core)
+set_target_properties(text-tools PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${extension_root}/text-tools")
+configure_file(plugins/text-tools/plugin.json "${extension_root}/text-tools/plugin.json" COPYONLY)
+add_dependencies(cppcode text-tools)
+if(NOT APPLE)
+    install(TARGETS text-tools RUNTIME DESTINATION libexec/cppcode/extensions/text-tools)
+    install(FILES plugins/text-tools/plugin.json DESTINATION libexec/cppcode/extensions/text-tools)
+endif()
 set_target_properties(cppcode PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "CppCode"
     MACOSX_BUNDLE_GUI_IDENTIFIER "dev.kexi.cppcode"
@@ -74,4 +91,7 @@ if(BUILD_TESTING)
     cppcode_test(editor_test)
     cppcode_test(workbench_test)
     cppcode_test(clang_test)
+    cppcode_test(extension_test)
+    add_dependencies(extension_test text-tools)
+    target_compile_definitions(extension_test PRIVATE CPPCODE_TEST_EXTENSIONS="${extension_root}")
 endif()
