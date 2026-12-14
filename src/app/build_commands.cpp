@@ -61,7 +61,11 @@ void MainWindow::setupBuild() {
     });
     connect(&build_, &Build::chooseTarget, this, [this](bool debug) { chooseTarget(true, debug); });
     connect(&build_, &Build::launch, this,
-            [this](const QString& program, const QString& directory) {
+            [this](const QString& program, const QString& directory, bool debug) {
+                if (debug) {
+                    launchDebug(program, directory);
+                    return;
+                }
                 runTerminal_ = startTerminal(program, {}, directory);
                 connect(runTerminal_, &Terminal::exited, this, [this](int code) {
                     const auto status = QString("プログラム終了（コード %1）").arg(code);

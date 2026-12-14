@@ -28,6 +28,7 @@ add_library(workbench STATIC
     src/platform/pty.cpp
     src/services/build.cpp
     src/services/debugger.cpp
+    src/app/debug_panel.cpp
     src/services/cmake_targets.cpp
     src/app/build_commands.cpp
     src/editor/terminal.cpp
@@ -138,8 +139,9 @@ if(BUILD_TESTING)
     set_tests_properties(debugger_test PROPERTIES TIMEOUT 120)
     cppcode_test(trace_test)
     cppcode_test(automation_test)
-    add_dependencies(automation_test cppcode)
+    add_dependencies(automation_test cppcode dap-fixture)
     target_compile_definitions(automation_test PRIVATE
+        CPPCODE_DAP_FIXTURE="$<TARGET_FILE:dap-fixture>"
         CPPCODE_EXECUTABLE="$<TARGET_FILE:cppcode>"
         CPPCODE_EXAMPLE="${CMAKE_CURRENT_SOURCE_DIR}/examples/automation/smoke.jsonl"
         CPPCODE_SCHEMA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/schemas")

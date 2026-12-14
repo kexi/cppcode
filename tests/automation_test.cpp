@@ -49,12 +49,15 @@ class AutomationTest : public QObject {
     }
 
     void execute(const QByteArray& input, int expected, const QStringList& options = {},
-                 bool valid = true) {
+                 bool valid = true, const QString& tools = {}) {
         QProcess app;
         app.setWorkingDirectory(dir_.path());
         auto env = QProcessEnvironment::systemEnvironment();
         env.insert("SHELL", QStandardPaths::findExecutable("bash"));
         env.insert("HOME", dir_.path());
+        const bool extraTools = !tools.isEmpty();
+        if (extraTools)
+            env.insert("PATH", tools + ":" + env.value("PATH"));
         env.remove("BASH_ENV");
         env.remove("ENV");
         app.setProcessEnvironment(env);
@@ -160,6 +163,42 @@ private slots:
         QVERIFY(!state["modified"].toBool());
         QCOMPARE(QString::fromUtf8(contents(file)), QString("// 東京\nint value = 1;"));
         QVERIFY(!QImage(png).isNull());
+    }
+
+    void drivesBreakpointsFramesVariablesAndDebugConsole() {
+        QTemporaryDir tools;
+        QVERIFY(QFile::link(CPPCODE_DAP_FIXTURE, tools.filePath("lldb-dap")));
+        const auto file = dir_.filePath("debug.cpp");
+        const auto input =
+            request("new", {{"path", file}}) +
+            request("setText",
+                    {{"text", "int main(){\nint answer=41;\n++answer;\nreturn 0;\n}\n"}}) +
+            request("save") + request("cursor", {{"line", 3}, {"column", 1}}) +
+            request("command", {{"id", "breakpoint"}}) + request("state") +
+            request("command", {{"id", "debug"}}, "debug-start") +
+            request("wait", {{"debugState", "paused"},
+                             {"line", 3},
+                             {"debugVariable", "answer  =  41"},
+                             {"timeoutMs", 15000}}) +
+            request("widget", {{"target", "debugStack"}}) +
+            request("command", {{"id", "stepOver"}}) +
+            request("wait", {{"debugState", "paused"}, {"line", 4}}) +
+            request("command", {{"id", "debug"}}) + request("wait", {{"debugState", "idle"}}) +
+            request("widget", {{"target", "debugConsole"}});
+        const auto first = replies_.size();
+        execute(input, 0, {"--disable-clangd"}, true, tools.path());
+        QCOMPARE(replies_.size(), first + 14);
+        QCOMPARE(replies_[first + 5]["result"].toObject()["breakpoints"].toArray(), QJsonArray{3});
+        QVERIFY(
+            replies_[first + 8]["result"].toObject()["rows"].toArray().first().toString().contains(
+                "main"));
+        QVERIFY(replies_.last()["result"].toObject()["text"].toString().contains("42"));
+        const auto trace = replies_[first + 6]["traceId"];
+        const bool traced = std::any_of(logs_.cbegin(), logs_.cend(), [&](const auto& event) {
+            return event["event"] == "dap.request" && event["traceId"] == trace &&
+                   event["attributes"].toObject()["method"] == "setBreakpoints";
+        });
+        QVERIFY(traced);
     }
 
     void operatesTerminalAndCorrelatesItsExit() {

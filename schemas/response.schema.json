@@ -97,6 +97,8 @@
         "editors": {"type": "integer", "minimum": 0},
         "indexed": {"type": "integer", "minimum": 0},
         "busy": {"type": "boolean"},
+        "debugState": {"enum": ["idle", "starting", "running", "paused", "stopping"]},
+        "breakpoints": {"type": "array", "items": {"type": "integer", "minimum": 1}},
         "diagnostics": {
           "type": "array",
           "items": {
@@ -132,6 +134,8 @@
         "editors",
         "indexed",
         "busy",
+        "debugState",
+        "breakpoints",
         "diagnostics",
         "suggestions",
         "visible",

@@ -71,7 +71,13 @@ QJsonObject Automation::state(bool includeText) const {
     auto* file = window_.buffer();
     auto* focus = QApplication::focusWidget();
     const auto cursor = view ? view->textCursor() : QTextCursor{};
+    QJsonArray points;
+    if (file)
+        for (const auto line : file->breakpoints())
+            points.append(line);
     return {{"root", window_.root()},
+            {"debugState", window_.debugState()},
+            {"breakpoints", points},
             {"file", file ? file->path : QString{}},
             {"text", file && includeText ? file->text() : QString{}},
             {"language", file ? languageId(file->name()) : QString{}},
@@ -115,7 +121,11 @@ bool Automation::matches() const {
             match = containsString(data["suggestions"].toArray(), text);
         else if (const bool contains = key == "contains"; contains)
             match = data["text"].toString().contains(text);
-        else if (const bool output = key == "outputContains"; output) {
+        else if (const bool variable = key == "debugVariable"; variable) {
+            auto* tree = window_.findChild<QTreeWidget*>("debugVariables");
+            for (QTreeWidgetItemIterator row(tree); *row && !match; ++row)
+                match = (*row)->text(0).contains(text);
+        } else if (const bool output = key == "outputContains"; output) {
             auto* panel = window_.findChild<QPlainTextEdit*>("output");
             match = panel && panel->toPlainText().contains(text);
         } else if (const bool terminal = key == "terminalContains" || key == "terminalRunning";
