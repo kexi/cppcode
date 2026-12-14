@@ -3,6 +3,7 @@
 #include "editor/code_editor.hpp"
 #include "services/clang_tools.hpp"
 #include "services/extensions.hpp"
+#include "services/git.hpp"
 #include "services/language_server.hpp"
 
 #include <QFileSystemWatcher>
@@ -52,7 +53,8 @@ public:
     }
     void runCommand(const QString& id);
     bool toolsBusy() const {
-        return indexing_ || clang_.busy() || clangd_.busy() || extensions_.findChild<Job*>();
+        return indexing_ || git_.busy() || clang_.busy() || clangd_.busy() ||
+               extensions_.findChild<Job*>();
     }
     QHash<QString, QString> openTexts() const;
     bool applyWorkspaceEdit(const QString& title, const QMap<QString, FileEdit>& changes);
@@ -92,6 +94,7 @@ private:
     void createCommands();
     void createClangCommands();
     void setupSearch();
+    void setupGit();
     void setupLanguage();
     void restartLanguage();
     void complete(CodeEditor* view, int position, bool automatic);
@@ -163,6 +166,7 @@ private:
     QPointer<Suggestions> suggestions_;
     quint64 completionGeneration_ = 0;
     Extensions extensions_;
+    GitRepository git_;
     FindBar* findBar_{};
     QTreeWidget* extensionList_{};
     QStringList extensionActions_;

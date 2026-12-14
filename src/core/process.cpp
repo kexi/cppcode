@@ -36,11 +36,20 @@ QString toolName(const QString& path) {
 } // namespace
 Job::Job(QObject* owner, const Command& command, Completion callback)
     : QObject(owner), callback_(std::move(callback)), limit_(command.byteLimit),
-      span_("tool", {{"tool", toolName(command.program)}, {"inputBytes", command.input.size()}}) {
+      span_(command.event,
+            {{"tool", toolName(command.program)}, {"inputBytes", command.input.size()}}) {
+    result_.successCodes = command.successCodes;
     process_.setWorkingDirectory(command.directory);
     auto env = QProcessEnvironment::systemEnvironment();
     env.insert("NO_COLOR", "1");
     env.insert("GIT_TERMINAL_PROMPT", "0");
+    for (auto it = command.environment.cbegin(); it != command.environment.cend(); ++it) {
+        const bool remove = it.value().isNull();
+        if (remove)
+            env.remove(it.key());
+        else
+            env.insert(it.key(), it.value());
+    }
     process_.setProcessEnvironment(env);
     timer_.setSingleShot(true);
     connect(&timer_, &QTimer::timeout, this, [this] {
