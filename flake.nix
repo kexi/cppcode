@@ -1,0 +1,108 @@
+{
+  description = "CppCode — native C++ editor with Metal 4 acceleration";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+  outputs =
+    {
+      self,
+      nixpkgs,
+      treefmt-nix,
+    }:
+    let
+      eachSystem = nixpkgs.lib.genAttrs [
+        "aarch64-darwin"
+        "x86_64-darwin"
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      project =
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          format = treefmt-nix.lib.evalModule pkgs ./treefmt.nix;
+          native = with pkgs; [
+            cmake
+            ninja
+            pkg-config
+            qt6.wrapQtAppsHook
+          ];
+          libraries =
+            with pkgs;
+            [
+              qt6.qtbase
+              libvterm-neovim
+            ]
+            ++ lib.optionals stdenv.hostPlatform.isDarwin [
+              apple-sdk_26
+              (darwinMinVersionHook "14.4")
+            ];
+          tools = with pkgs; [
+            clang-tools
+            git
+            ripgrep
+          ];
+          app = pkgs.stdenv.mkDerivation {
+            pname = "cppcode";
+            version = "0.1.0";
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [
+                ./CMakeLists.txt
+                ./src
+                ./tests
+                (pkgs.lib.fileset.maybeMissing ./plugins)
+                (pkgs.lib.fileset.maybeMissing ./examples)
+              ];
+            };
+            nativeBuildInputs = native;
+            buildInputs = libraries;
+            nativeCheckInputs = tools;
+            doCheck = true;
+            preCheck = ''
+              export QT_QPA_PLATFORM=offscreen
+              export HOME="$TMPDIR"
+            '';
+            qtWrapperArgs = [ "--prefix PATH : ${pkgs.lib.makeBinPath tools}" ];
+          };
+        in
+        {
+          packages.default = app;
+          devShells.default = pkgs.mkShell {
+            nativeBuildInputs =
+              native
+              ++ tools
+              ++ (with pkgs; [
+                just
+                lefthook
+                actionlint
+                gitleaks
+                pinact
+                nixfmt
+                shfmt
+                shellcheck
+              ]);
+            buildInputs = libraries;
+            shellHook = ''
+              export QT_PLUGIN_PATH="${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}''${QT_PLUGIN_PATH:+:}$QT_PLUGIN_PATH"
+            '';
+          };
+          formatter = format.config.build.wrapper;
+          checks = {
+            formatting = format.config.build.check self;
+            inherit app;
+          };
+        };
+      all = eachSystem project;
+    in
+    {
+      packages = eachSystem (system: all.${system}.packages);
+      devShells = eachSystem (system: all.${system}.devShells);
+      formatter = eachSystem (system: all.${system}.formatter);
+      checks = eachSystem (system: all.${system}.checks);
+    };
+}

@@ -1,0 +1,15 @@
+pre-commit:
+  commands:
+    secrets:
+      run: gitleaks git --staged --redact --no-banner
+    workflows:
+      glob: ".github/workflows/*.{yaml,yml}"
+      run: just check-workflows
+    justfile:
+      glob: justfile
+      run: just check-justfile
+    formatting:
+      run: nix build --no-link ".#checks.$(nix eval --impure --raw --expr builtins.currentSystem).formatting"
+    clang-tidy:
+      glob: "*.{cpp,hpp,mm}"
+      run: just check-code

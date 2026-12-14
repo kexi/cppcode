@@ -1,0 +1,36 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Validate workflows, recipes and secrets
+        if: runner.os == 'Linux'
+        run: |
+          nix develop --command just check-justfile check-workflows
+          nix develop --command gitleaks git --redact --no-banner
+      - name: Build, test and check formatting in Nix
+        run: nix flake check --print-build-logs
+      - name: Analyze C++ and Objective-C++ with clang-tidy
+        run: nix develop --command just check-code

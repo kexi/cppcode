@@ -1,0 +1,46 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# 利用可能なコマンドを表示する
+default:
+    @just --list
+
+# CMake のビルド定義とコンパイルデータベースを生成する
+configure-build:
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+
+# C++ ライブラリとテストをビルドする
+build-app: configure-build
+    cmake --build build --parallel 6
+
+# テストを実行する
+test-app: build-app
+    ctest --test-dir build --output-on-failure
+
+# フォーマッターを全言語に適用する
+format-code:
+    nix fmt
+
+# 自動生成されたコードを除いて clang-tidy で静的解析する
+check-code: build-app
+    run-clang-tidy -quiet -p build -j 4 '/(src|tests|plugins)/.*\.(cpp|mm)$'
+
+# レシピの整形と説明コメントを検査する
+check-justfile:
+    just --unstable --fmt --check
+    awk '/^[a-zA-Z0-9_-]+( [^:]*)?:($| )/ && prev !~ /^# .+/ { print NR, "説明コメントがありません"; bad=1 } { prev=$0 } END { exit bad }' justfile
+
+# CI 設定と SHA 固定を検査する
+check-workflows:
+    actionlint
+    pinact run --check --fix=false --no-api
+
+# フォーマットと隔離環境でのビルド・テストを検証する
+check-flake:
+    nix flake check
+
+# CI と共通のチェックを実行する
+check-all: check-justfile check-workflows check-flake test-app check-code
+
+# ローカルのコミット前チェックを有効化する
+install-hooks:
+    lefthook install
