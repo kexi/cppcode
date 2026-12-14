@@ -1,6 +1,7 @@
 #pragma once
 #include "core/trace.hpp"
 
+#include <QMap>
 #include <QProcess>
 #include <QTimer>
 #include <functional>
@@ -11,8 +12,9 @@ struct RunResult {
     QByteArray err;
     QString error;
     int code = -1;
+    QList<int> successCodes{0};
     bool ok() const {
-        return code == 0 && error.isEmpty();
+        return successCodes.contains(code) && error.isEmpty();
     }
     QString message() const;
 };
@@ -24,6 +26,9 @@ struct Command {
     QByteArray input{};
     int timeoutMs = 30000;
     qsizetype byteLimit = 16 * 1024 * 1024;
+    QMap<QString, QString> environment{};
+    QList<int> successCodes{0};
+    QString event = "tool";
 };
 
 class Job final : public QObject {

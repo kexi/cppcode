@@ -25,6 +25,8 @@ add_library(workbench STATIC
     src/core/trace.cpp
     src/core/protocol.cpp
     src/platform/canvas.cpp
+    src/services/git.cpp
+    src/app/git_panel.cpp
     src/services/clang_tools.cpp
     src/services/language_server.cpp
     src/app/language_commands.cpp
@@ -117,6 +119,7 @@ if(BUILD_TESTING)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
     endfunction()
     cppcode_test(core_test)
+    cppcode_test(git_test)
     cppcode_test(trace_test)
     cppcode_test(automation_test)
     add_dependencies(automation_test cppcode)

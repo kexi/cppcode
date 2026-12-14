@@ -29,6 +29,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     createLayout();
     createCommands();
     setupSearch();
+    setupGit();
     createClangCommands();
     setupLanguage();
     setupExtensions();
