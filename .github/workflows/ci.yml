@@ -36,6 +36,8 @@ jobs:
         run: nix develop --command just check-code
       - name: Exercise native PTY and automation
         run: nix develop --command just test-terminal
+      - name: Debug the temporary C++ fixture with LLDB
+        run: nix develop --command just test-debugger
       - name: Verify Cocoa selection after model changes
         if: runner.os == 'macOS'
         run: nix develop --command just test-accessibility

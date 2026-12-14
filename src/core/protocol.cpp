@@ -120,6 +120,12 @@ void Protocol::drain() {
     }
 }
 
+void Protocol::stopAndWait() {
+    stopping_ = true;
+    process_.closeWriteChannel();
+    process_.waitForFinished(1000);
+}
+
 void Protocol::stop() {
     stopping_ = true;
     process_.closeWriteChannel();

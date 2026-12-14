@@ -21,6 +21,10 @@ run-app *args: build-app
 test-app: build-app
     ctest --test-dir build --output-on-failure
 
+# LLDB でテスト用のプログラムを起動し、停止・変数検査・ステップ実行を検証する
+test-debugger: build-app
+    CPPCODE_REAL_DAP=1 ./build/debugger_test
+
 # 実際の擬似端末で対話入力と自動操作を検証する
 test-terminal: build-app
     QT_QPA_PLATFORM=offscreen ./build/terminal_test

@@ -27,6 +27,7 @@ add_library(workbench STATIC
     src/platform/canvas.cpp
     src/platform/pty.cpp
     src/services/build.cpp
+    src/services/debugger.cpp
     src/services/cmake_targets.cpp
     src/app/build_commands.cpp
     src/editor/terminal.cpp
@@ -129,6 +130,12 @@ if(BUILD_TESTING)
     cppcode_test(git_test)
     cppcode_test(terminal_test)
     cppcode_test(build_test)
+    add_executable(dap-fixture tests/dap_fixture.cpp)
+    target_link_libraries(dap-fixture PRIVATE workbench)
+    cppcode_test(debugger_test)
+    add_dependencies(debugger_test dap-fixture)
+    target_compile_definitions(debugger_test PRIVATE CPPCODE_DAP_FIXTURE="$<TARGET_FILE:dap-fixture>")
+    set_tests_properties(debugger_test PROPERTIES TIMEOUT 120)
     cppcode_test(trace_test)
     cppcode_test(automation_test)
     add_dependencies(automation_test cppcode)
