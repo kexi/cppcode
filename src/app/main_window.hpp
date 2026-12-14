@@ -64,11 +64,12 @@ public:
                extensions_.findChild<Job*>();
     }
     QHash<QString, QString> openTexts() const;
-    bool applyWorkspaceEdit(const QString& title, const QMap<QString, FileEdit>& changes);
+    void applyWorkspaceEdit(const QString& title, const QMap<QString, FileEdit>& changes);
 
 signals:
     void activeChanged(CodeEditor* current);
     void workspaceChanged(const QString& root);
+    void workspaceEditApplied();
     void indexChanged();
     void documentOpened(Buffer* file);
     void documentClosed(const QString& path);
@@ -114,6 +115,8 @@ private:
     Terminal* startTerminal(const QString& program, const QStringList& arguments,
                             const QString& directory);
     void setupLanguage();
+    void setupRefactoring();
+    void requestEdit(const QString& method, int position, const QJsonObject& params);
     void restartLanguage();
     void complete(CodeEditor* view, int position, bool automatic);
     void languageRequest(const QString& method, CodeEditor* view, int position, bool automatic);

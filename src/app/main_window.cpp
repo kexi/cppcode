@@ -35,6 +35,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setupDebug();
     createClangCommands();
     setupLanguage();
+    setupRefactoring();
     setupExtensions();
     updateRecentMenu();
     connect(&indexWatcher_, &QFutureWatcher<QStringList>::finished, this, [this] {

@@ -40,6 +40,8 @@ add_library(workbench STATIC
     src/services/language_server.cpp
     src/app/language_commands.cpp
     src/services/completion.cpp
+    src/services/refactor.cpp
+    src/app/refactor_commands.cpp
     src/app/completion_command.cpp
     src/app/suggestions.cpp
     src/editor/snippet.cpp
@@ -154,6 +156,7 @@ if(BUILD_TESTING)
     cppcode_test(extension_test)
     cppcode_test(search_test)
     cppcode_test(language_test)
+    cppcode_test(refactor_test)
     cppcode_test(completion_test)
     if(APPLE)
         enable_language(OBJCXX)

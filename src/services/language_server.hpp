@@ -51,6 +51,7 @@ private:
         int sent = -1;
         int version = 0;
         bool parsed = false;
+        QJsonArray diagnostics;
         trace::Context context;
         std::function<void()> firstCompletion;
     };

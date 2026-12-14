@@ -51,6 +51,7 @@ public:
         connect(fields_, &SearchFields::replaceAll, this, [this] { replace(); });
         connect(window_, &MainWindow::indexChanged, this, [this] { schedule(); });
         connect(window_, &MainWindow::workspaceChanged, this, [this] { schedule(); });
+        connect(window_, &MainWindow::workspaceEditApplied, this, [this] { schedule(); });
         connect(window_, &MainWindow::documentClosed, this, [this] { schedule(); });
         connect(window_, &MainWindow::documentOpened, this, [this](Buffer* file) {
             connect(&file->document, &QTextDocument::contentsChange, this,
@@ -221,9 +222,7 @@ private:
             fields_->count->setText("置換後のサイズが大きすぎます");
             return;
         }
-        const bool changed = window_->applyWorkspaceEdit("フォルダー内を置換", changes);
-        if (changed)
-            schedule();
+        window_->applyWorkspaceEdit("フォルダー内を置換", changes);
     }
 
     MainWindow* window_;
