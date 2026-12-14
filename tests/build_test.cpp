@@ -126,8 +126,10 @@ private slots:
         auto* terminal = window.findChild<Terminal*>();
         auto* output = window.findChild<QPlainTextEdit*>("output");
         QVERIFY2(terminal, qPrintable(output->toPlainText()));
-        QTRY_VERIFY(terminal->text().contains("42"));
         QTRY_VERIFY(!terminal->running());
+        const auto details = (output->toPlainText() + "\n" + terminal->text()).toUtf8();
+        QVERIFY2(output->toPlainText().contains("プログラム終了（コード 0）"), details.constData());
+        QCOMPARE(terminal->text().trimmed(), "42");
     }
 };
 QTEST_MAIN(BuildTest)
