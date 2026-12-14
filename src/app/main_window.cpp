@@ -28,6 +28,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     loadOptions();
     createLayout();
     createCommands();
+    createClangCommands();
     updateRecentMenu();
     connect(&indexWatcher_, &QFutureWatcher<QStringList>::finished, this, [this] {
         const bool complete = indexing_ && !indexing_->load() && indexWatcher_.isFinished();
@@ -327,6 +328,19 @@ bool MainWindow::save(Buffer* file, bool saveAs) {
             return false;
         }
     }
+    const bool autoFormat = settings_.value("tools/formatOnSave", false).toBool() && isCpp(target);
+    if (autoFormat) {
+        auto* current = file == buffer() ? editor() : nullptr;
+        const bool formatted = clang_.beforeSave(file, target, current);
+        if (!formatted) {
+            const auto result = QMessageBox::question(
+                this, "フォーマット失敗", "整形できませんでした。元の内容で保存しますか？",
+                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+            const bool cancelled = result != QMessageBox::Yes;
+            if (cancelled)
+                return false;
+        }
+    }
     const auto previous = file->path;
     const bool confirmedDifferent = prompt && normalizedPath(target) != previous;
     auto result = file->save(target, confirmedDifferent);
@@ -603,9 +617,10 @@ void MainWindow::refreshProblems() {
             const bool warning = d.severity == Severity::Warning;
             errors += error;
             warnings += warning;
-            auto* item = new QTreeWidgetItem(problems_, {d.message, QFileInfo(d.path).fileName(),
-                                                         QString("%1:%2").arg(d.line).arg(d.column),
-                                                         d.source});
+            auto* item = new QTreeWidgetItem(
+                problems_,
+                {d.message, d.path.isEmpty() ? file->name() : QFileInfo(d.path).fileName(),
+                 QString("%1:%2").arg(d.line).arg(d.column), d.source});
             item->setIcon(0, icon(error     ? "error"
                                   : warning ? "warning"
                                             : "info",
@@ -615,6 +630,7 @@ void MainWindow::refreshProblems() {
             item->setData(0, Qt::UserRole, d.path);
             item->setData(1, Qt::UserRole, d.line);
             item->setData(2, Qt::UserRole, d.column);
+            item->setData(3, Qt::UserRole, QVariant::fromValue(file));
             item->setToolTip(0, d.message);
             item->setToolTip(1, d.path);
         }

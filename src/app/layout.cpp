@@ -366,11 +366,7 @@ void MainWindow::createLayout() {
     problems_->setColumnWidth(2, 80);
     problems_->setColumnWidth(3, 110);
     connect(problems_, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem* item, int) {
-        const auto path = item->data(0, Qt::UserRole).toString();
-        const bool valid = !path.isEmpty();
-        if (valid)
-            openFile(path, item->data(1, Qt::UserRole).toInt(),
-                     item->data(2, Qt::UserRole).toInt());
+        openProblem(problems_->indexOfTopLevelItem(item));
     });
     registerPanel("problems", "問題", problems_);
     output_ = new QPlainTextEdit;

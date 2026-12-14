@@ -105,6 +105,12 @@ void MainWindow::settingsDialog() {
     auto* tools = new QWidget;
     auto* programs = new QFormLayout(tools);
     programs->setContentsMargins(19, 18, 19, 18);
+    auto* formatOnSave = new QCheckBox("保存前に clang-format で整形");
+    auto* tidyOnSave = new QCheckBox("保存後に clang-tidy で検査");
+    formatOnSave->setChecked(settings_.value("tools/formatOnSave", false).toBool());
+    tidyOnSave->setChecked(settings_.value("tools/tidyOnSave", false).toBool());
+    programs->addRow(formatOnSave);
+    programs->addRow(tidyOnSave);
     programs->addRow(
         label("実行ファイルのパスを指定できます。空欄なら自動で検索します。", "muted"));
     QMap<QString, QLineEdit*> paths;
@@ -175,6 +181,8 @@ void MainWindow::settingsDialog() {
     options_ = {size->value(),        spaces->value(),    wrap->isChecked(), map->isChecked(),
                 numbers->isChecked(), pairs->isChecked(), gpu->isChecked()};
     settings_.setValue("ui/restore", restore->isChecked());
+    settings_.setValue("tools/formatOnSave", formatOnSave->isChecked());
+    settings_.setValue("tools/tidyOnSave", tidyOnSave->isChecked());
     setTheme(theme->currentText());
     applyOptions();
     if (changed)

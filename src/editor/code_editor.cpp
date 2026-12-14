@@ -217,8 +217,11 @@ void CodeEditor::setExecutionLine(int line) {
 
 void CodeEditor::updateIssues() {
     issues_.clear();
-    for (const auto& issue : buffer_->issues())
-        issues_[issue.line].push_back(issue);
+    for (const auto& issue : buffer_->issues()) {
+        const bool local = issue.path == buffer_->path;
+        if (local)
+            issues_[issue.line].push_back(issue);
+    }
     updateMarks();
     gutter_->update();
     map_->update();
