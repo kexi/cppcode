@@ -25,6 +25,8 @@ add_library(workbench STATIC
     src/core/protocol.cpp
     src/platform/canvas.cpp
     src/services/clang_tools.cpp
+    src/services/language_server.cpp
+    src/app/language_commands.cpp
     src/services/extensions.cpp
     src/app/extension_commands.cpp
     src/app/clang_commands.cpp
@@ -101,6 +103,7 @@ if(BUILD_TESTING)
     cppcode_test(clang_test)
     cppcode_test(extension_test)
     cppcode_test(search_test)
+    cppcode_test(language_test)
     if(APPLE)
         enable_language(OBJCXX)
         add_executable(accessibility_test tests/accessibility_test.mm)

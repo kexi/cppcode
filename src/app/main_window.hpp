@@ -3,6 +3,7 @@
 #include "editor/code_editor.hpp"
 #include "services/clang_tools.hpp"
 #include "services/extensions.hpp"
+#include "services/language_server.hpp"
 
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
@@ -87,6 +88,10 @@ private:
     void createCommands();
     void createClangCommands();
     void setupSearch();
+    void setupLanguage();
+    void restartLanguage();
+    void languageRequest(const QString& method, CodeEditor* view, int position, bool automatic);
+    void showLocations(const QString& method, const QJsonValue& result, const QString& path);
     void setupExtensions();
     void loadExtensions();
     void refreshExtensions();
@@ -149,6 +154,7 @@ private:
 
     QSettings settings_;
     ClangTools clang_;
+    LanguageServer clangd_;
     Extensions extensions_;
     FindBar* findBar_{};
     QTreeWidget* extensionList_{};

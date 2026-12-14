@@ -23,6 +23,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName("CppCodeTests");
         QCoreApplication::setApplicationName("ClangIntegration");
+        qApp->setProperty("noLanguageServer", true);
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir_.path());
         QVERIFY(!findTool("clang-format").isEmpty());

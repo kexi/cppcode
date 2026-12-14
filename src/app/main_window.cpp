@@ -30,6 +30,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     createCommands();
     setupSearch();
     createClangCommands();
+    setupLanguage();
     setupExtensions();
     updateRecentMenu();
     connect(&indexWatcher_, &QFutureWatcher<QStringList>::finished, this, [this] {
@@ -52,6 +53,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
 MainWindow::~MainWindow() {
     qApp->removeEventFilter(this);
+    clangd_.stop();
     const bool busy = bool(indexing_);
     if (busy)
         indexing_->store(true);
@@ -173,6 +175,8 @@ CodeEditor* MainWindow::attach(Buffer* file, QTabWidget* group) {
     connect(view, &CodeEditor::cursorPositionChanged, this, &MainWindow::status);
     connect(view, &CodeEditor::multiCursorChanged, this, &MainWindow::status);
     connect(view, &CodeEditor::rendererChanged, this, &MainWindow::status);
+    connect(view, &CodeEditor::assistRequested, this,
+            [this, view](const QString& method, int p) { languageRequest(method, view, p, true); });
     connect(view, &CodeEditor::contextCommand, this, &MainWindow::runCommand);
     active_ = group;
     group->show();
