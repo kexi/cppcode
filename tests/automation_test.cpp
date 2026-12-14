@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QStandardPaths>
 #include <QTest>
+#include <unistd.h>
 
 using namespace cppcode;
 
@@ -360,6 +361,52 @@ private slots:
         QCOMPARE(contents(existing), QByteArray("original"));
     }
 
+    void refusesToAppendLogsToInputAndReportsStartupFailures() {
+        const auto source = dir_.filePath("private-input.jsonl");
+        const auto alias = dir_.filePath("alias.log");
+        const auto link = dir_.filePath("linked.log");
+        const auto input = request("new");
+        QFile scenario(source);
+        QVERIFY(scenario.open(QIODevice::NewOnly | QIODevice::WriteOnly));
+        QCOMPARE(scenario.write(input), input.size());
+        scenario.close();
+        QVERIFY(QFile::link(source, alias));
+        QCOMPARE(::link(QFile::encodeName(source).constData(), QFile::encodeName(link).constData()),
+                 0);
+        const auto check = [&](const QStringList& options, const QString& reason,
+                               const QString& from = {}) {
+            QProcess app;
+            const bool redirected = !from.isEmpty();
+            if (redirected)
+                app.setStandardInputFile(from);
+            app.start(CPPCODE_EXECUTABLE, QStringList{"--headless"} + options);
+            app.closeWriteChannel();
+            QVERIFY(app.waitForFinished(10000));
+            QCOMPARE(app.exitCode(), 2);
+            QVERIFY(app.readAllStandardOutput().isEmpty());
+            const auto err = app.readAllStandardError();
+            const auto events = lines(err);
+            QVERIFY2(!events.isEmpty(), err.constData());
+            QVERIFY(!err.contains("private-input"));
+            const auto& last = events.constLast();
+            QCOMPARE(last["event"].toString(), "cli.error");
+            QCOMPARE(last["level"].toString(), "error");
+            QCOMPARE(last["attributes"].toObject()["reason"].toString(), reason);
+            QCOMPARE(contents(source), input);
+            logs_ += events;
+        };
+        for (const auto& path : {source, alias, link})
+            check({"--script", source, "--log-file", path}, "log_input_conflict");
+        check({"--log-file", link}, "log_input_conflict", source);
+        check({"--log-file", alias, source}, "log_input_conflict");
+        const auto missing = dir_.filePath("missing.jsonl");
+        check({"--log-file", missing, "--script", missing}, "log_input_conflict");
+        QVERIFY(!QFileInfo::exists(missing));
+        check({"--log-file", dir_.path()}, "log_open_failed");
+        check({"--schema", "private-input"}, "unknown_schema");
+        check({"--private-input"}, "invalid_arguments");
+    }
+
     void rejectsBadRequestsWithoutLosingTheStream() {
         const auto input = QByteArray("bad json\n") + request("unknown") +
                            request("cursor", {{"line", 0}}) + request("new") +
@@ -392,10 +439,11 @@ private slots:
         if (hasInput)
             validate("request", validRequests_);
         const bool executed = !replies_.isEmpty();
-        if (executed) {
+        if (executed)
             validate("response", replies_);
+        const bool logged = !logs_.isEmpty();
+        if (logged)
             validate("log", logs_);
-        }
     }
 };
 QTEST_GUILESS_MAIN(AutomationTest)
