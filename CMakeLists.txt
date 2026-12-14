@@ -19,6 +19,8 @@ add_library(workbench STATIC
     src/core/process.cpp
     src/core/protocol.cpp
     src/platform/canvas.cpp
+    src/services/clang_tools.cpp
+    src/app/clang_commands.cpp
     src/app/theme.cpp
     src/app/main_window.cpp
     src/app/layout.cpp
@@ -71,4 +73,5 @@ if(BUILD_TESTING)
     cppcode_test(canvas_test)
     cppcode_test(editor_test)
     cppcode_test(workbench_test)
+    cppcode_test(clang_test)
 endif()

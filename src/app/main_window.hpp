@@ -1,6 +1,7 @@
 #pragma once
 #include "app/picker.hpp"
 #include "editor/code_editor.hpp"
+#include "services/clang_tools.hpp"
 
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
@@ -80,6 +81,9 @@ private:
     };
     void createLayout();
     void createCommands();
+    void createClangCommands();
+    void navigateProblem(int delta);
+    void openProblem(int row);
     QWidget* makeTop();
     QWidget* makeStatus();
     QWidget* makeHome();
@@ -136,6 +140,7 @@ private:
     void showHome();
 
     QSettings settings_;
+    ClangTools clang_;
     EditorOptions options_;
     QString root_;
     QStringList files_;
