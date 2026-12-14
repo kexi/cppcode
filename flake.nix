@@ -50,7 +50,11 @@
               cmake
               ninja
             ]
-            ++ lib.optionals stdenv.hostPlatform.isLinux [ stdenv.cc ];
+            ++ lib.optionals stdenv.hostPlatform.isLinux [
+              # clang-tools alone leaves single-file builds using the host's linker and runtime.
+              llvmPackages.clang
+              stdenv.cc
+            ];
           linuxFonts = pkgs.makeFontsConf {
             fontDirectories = [
               pkgs.dejavu_fonts
