@@ -50,8 +50,10 @@ int main(int argc, char* argv[]) {
     cli.addVersionOption();
     cli.addOption({"new-window", "前回の作業を復元せずに起動します。"});
     cli.addOption({"disable-gpu", "この起動では CPU で描画します。"});
+    cli.addOption({"disable-extensions", "すべての拡張機能を無効にして起動します。"});
     cli.addPositionalArgument("paths", "開くファイルまたはフォルダー", "[paths...]");
     cli.process(app);
+    app.setProperty("noExtensions", cli.isSet("disable-extensions"));
     const bool cpu = cli.isSet("disable-gpu");
     if (cpu)
         app.setProperty("noGpu", true);

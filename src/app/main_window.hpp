@@ -2,6 +2,7 @@
 #include "app/picker.hpp"
 #include "editor/code_editor.hpp"
 #include "services/clang_tools.hpp"
+#include "services/extensions.hpp"
 
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
@@ -82,6 +83,9 @@ private:
     void createLayout();
     void createCommands();
     void createClangCommands();
+    void setupExtensions();
+    void loadExtensions();
+    void refreshExtensions();
     void navigateProblem(int delta);
     void openProblem(int row);
     QWidget* makeTop();
@@ -141,6 +145,9 @@ private:
 
     QSettings settings_;
     ClangTools clang_;
+    Extensions extensions_;
+    QTreeWidget* extensionList_{};
+    QStringList extensionActions_;
     EditorOptions options_;
     QString root_;
     QStringList files_;

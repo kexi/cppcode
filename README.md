@@ -38,6 +38,12 @@ macOS では Ctrl は ⌘、Alt は Option です。設定の「ツール」で�
 
 `compile_commands.json` は対象ファイルからワークスペースまでの親ディレクトリと各階層の `build`、`out/build`、`cmake-build-debug`、`build/Debug` から検索します。見つからない場合の言語設定は C17 または C++20 です。ビルド設定を読み込むため、信頼できるプロジェクトで実行してください。
 
+## 拡張機能
+
+⌘⇧X または Ctrl+Shift+X で管理画面を開きます。同梱の C++ 拡張 Text Tools は大文字・小文字変換、行の並べ替え、行末空白の検出・削除、文字数の表示、範囲 for 文の挿入を提供します。
+
+独自の [拡張 API v1](docs/extensions.md) に対応します。VSIX は読み込めません。外部プラグインはローカルのフォルダーを登録し、明示的に有効化します。実行権限はユーザーと同じです。`--disable-extensions` で全拡張を停止できます。
+
 ## 開発
 
 Nix の flakes を有効にした環境で次のコマンドを実行します。direnv の場合は `direnv allow` でも開発環境に入れます。

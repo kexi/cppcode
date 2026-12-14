@@ -1,0 +1,25 @@
+{
+  "apiVersion": 1,
+  "id": "dev.kexi.cppcode.text-tools",
+  "name": "Text Tools",
+  "version": "1.0.0",
+  "description": "選択範囲の大文字・小文字変換、行の並べ替え、行末空白の検出と削除を行います。",
+  "executable": "text-tools",
+  "events": ["didSave"],
+  "commands": [
+    { "id": "upper", "title": "選択範囲を大文字に変換" },
+    { "id": "lower", "title": "選択範囲を小文字に変換" },
+    { "id": "sort", "title": "選択した行を昇順に並べ替え" },
+    { "id": "trim", "title": "行末の空白をすべて削除" },
+    { "id": "stats", "title": "文字数と行数を表示" }
+  ],
+  "snippets": [
+    {
+      "id": "loop",
+      "title": "範囲 for 文を挿入",
+      "language": "cpp",
+      "prefix": "forr",
+      "body": "for (const auto& item : ${1:items}) {\n    $0\n}"
+    }
+  ]
+}
