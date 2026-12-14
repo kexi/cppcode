@@ -55,9 +55,18 @@ add_library(workbench STATIC
 target_include_directories(workbench PUBLIC src)
 target_link_libraries(workbench PUBLIC Qt6::Widgets Qt6::Concurrent PkgConfig::VTERM)
 target_compile_options(workbench PRIVATE -Wall -Wextra -Wpedantic)
-add_executable(cppcode MACOSX_BUNDLE src/app/main.cpp)
+add_executable(cppcode MACOSX_BUNDLE
+    src/app/main.cpp
+    src/app/automation.cpp
+    src/app/automation_editor.cpp
+    src/app/automation_widgets.cpp
+)
 target_link_libraries(cppcode PRIVATE workbench)
-qt_add_resources(cppcode "schemas" PREFIX "/" FILES schemas/log.schema.json)
+qt_add_resources(cppcode "schemas" PREFIX "/" FILES
+    schemas/log.schema.json
+    schemas/request.schema.json
+    schemas/response.schema.json
+)
 if(APPLE)
     set(extension_root "${CMAKE_BINARY_DIR}/cppcode.app/Contents/PlugIns/CppCode")
 else()
@@ -104,6 +113,13 @@ if(BUILD_TESTING)
     endfunction()
     cppcode_test(core_test)
     cppcode_test(trace_test)
+    cppcode_test(automation_test)
+    add_dependencies(automation_test cppcode)
+    target_compile_definitions(automation_test PRIVATE
+        CPPCODE_EXECUTABLE="$<TARGET_FILE:cppcode>"
+        CPPCODE_EXAMPLE="${CMAKE_CURRENT_SOURCE_DIR}/examples/automation/smoke.jsonl"
+        CPPCODE_SCHEMA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/schemas")
+    set_tests_properties(automation_test PROPERTIES TIMEOUT 120)
     target_compile_definitions(trace_test PRIVATE CPPCODE_SCHEMA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/schemas")
     cppcode_test(canvas_test)
     cppcode_test(editor_test)

@@ -51,6 +51,9 @@ public:
         return files_;
     }
     void runCommand(const QString& id);
+    bool toolsBusy() const {
+        return indexing_ || clang_.busy() || clangd_.busy() || extensions_.findChild<Job*>();
+    }
     QHash<QString, QString> openTexts() const;
     bool applyWorkspaceEdit(const QString& title, const QMap<QString, FileEdit>& changes);
 

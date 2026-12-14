@@ -1,0 +1,274 @@
+#include "schema_check.hpp"
+
+#include <QImage>
+#include <QJsonArray>
+#include <QTest>
+
+using namespace cppcode;
+
+namespace {
+QByteArray request(const QString& method, const QJsonObject& params = {}, const QString& id = {}) {
+    QJsonObject data{{"method", method}, {"params", params}};
+    const bool named = !id.isEmpty();
+    if (named)
+        data.insert("id", id);
+    return QJsonDocument(data).toJson(QJsonDocument::Compact) + '\n';
+}
+
+QList<QJsonObject> lines(const QByteArray& data) {
+    QList<QJsonObject> result;
+    const auto records = data.trimmed().split('\n');
+    for (const auto& bytes : records) {
+        const auto record = QJsonDocument::fromJson(bytes);
+        const bool valid = record.isObject();
+        if (!valid)
+            return {};
+        result.append(record.object());
+    }
+    return result;
+}
+
+QByteArray contents(const QString& path) {
+    QFile file(path);
+    const bool ok = file.open(QIODevice::ReadOnly);
+    return ok ? file.readAll() : QByteArray{};
+}
+} // namespace
+
+class AutomationTest : public QObject {
+    Q_OBJECT
+    QTemporaryDir dir_;
+    QList<QJsonObject> validRequests_;
+    QList<QJsonObject> replies_;
+    QList<QJsonObject> logs_;
+
+    void validate(const QString& kind, const QList<QJsonObject>& objects) {
+        const auto error = test::validateSchema(kind, objects);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+    }
+
+    void execute(const QByteArray& input, int expected, const QStringList& options = {},
+                 bool valid = true) {
+        QProcess app;
+        app.setWorkingDirectory(dir_.path());
+        app.start(CPPCODE_EXECUTABLE, QStringList{"--headless"} + options);
+        QVERIFY(app.waitForStarted());
+        QCOMPARE(app.write(input), input.size());
+        app.closeWriteChannel();
+        QVERIFY(app.waitForFinished(25000));
+        const auto out = app.readAllStandardOutput();
+        const auto err = app.readAllStandardError();
+        QCOMPARE(app.exitStatus(), QProcess::NormalExit);
+        const auto report =
+            QByteArray::number(app.exitCode()) + " " + out.left(4000) + " " + err.right(1000);
+        QVERIFY2(app.exitCode() == expected, report.constData());
+        const auto replies = lines(out);
+        QVERIFY2(!replies.isEmpty(), out.constData());
+        replies_ += replies;
+        const auto entries = lines(err);
+        QVERIFY2(!entries.isEmpty(), err.constData());
+        logs_ += entries;
+        if (valid)
+            validRequests_ += lines(input);
+    }
+
+private slots:
+    void initTestCase() {
+        QVERIFY(dir_.isValid());
+    }
+
+    void runsPublishedScenarioAndCorrelatesAsyncFormat() {
+        const auto script = QString(CPPCODE_EXAMPLE);
+        const auto source = contents(script);
+        validRequests_ += lines(source);
+        execute({}, 0, {"--script", script});
+        QVERIFY(!replies_.isEmpty());
+        QCOMPARE(replies_.size(), validRequests_.size());
+        const auto result = replies_.constLast()["result"].toObject();
+        QCOMPARE(result["editors"].toInt(), 2);
+        QCOMPARE(result["selection"].toString(), QString("answer"));
+        const auto traceId = replies_.at(2)["traceId"].toString();
+        QString command;
+        bool completed = false;
+        for (const auto& entry : std::as_const(logs_)) {
+            QVERIFY(!QJsonDocument(entry).toJson().contains("answer"));
+            const bool related = entry["requestId"].toString() == "format";
+            if (!related)
+                continue;
+            QCOMPARE(entry["traceId"].toString(), traceId);
+            const auto event = entry["event"].toString();
+            const bool action = event == "command";
+            if (action)
+                command = entry["spanId"].toString();
+            const bool tool = event == "tool";
+            if (tool) {
+                QCOMPARE(entry["parentSpanId"].toString(), command);
+                completed = entry["outcome"].toString() == "ok";
+            }
+        }
+        QVERIFY(completed);
+    }
+
+    void acceptsPartialInputBeforeEofAndFlushesEachResponse() {
+        QProcess app;
+        app.start(CPPCODE_EXECUTABLE, {"--headless", "--automation"});
+        QVERIFY(app.waitForStarted());
+        const auto line = request("new");
+        app.write(line.left(5));
+        QVERIFY(app.waitForBytesWritten());
+        QVERIFY(!app.waitForReadyRead(150));
+        app.write(line.mid(5));
+        const bool ready = app.waitForReadyRead(10000);
+        QVERIFY2(ready, app.readAllStandardError().constData());
+        const auto response = QJsonDocument::fromJson(app.readLine()).object();
+        QVERIFY(response["ok"].toBool());
+        app.write(request("quit"));
+        QVERIFY(app.waitForFinished(10000));
+        QCOMPARE(app.exitCode(), 0);
+        QCOMPARE(lines(app.readAllStandardOutput()).size(), 1);
+    }
+
+    void drivesRealWidgetsAndPersistsOnlyOnExplicitSave() {
+        const auto png = dir_.filePath("editor.png");
+        const auto file = dir_.filePath("編集.cpp");
+        const auto input = request("new", {{"path", file}}) +
+                           request("setText", {{"text", "// 🌟\nint value = 1;"}}) +
+                           request("select", {{"start", 3}, {"length", 2}}) +
+                           request("assert", {{"selection", "🌟"}}) +
+                           request("insert", {{"text", "東京"}, {"target", "codeEditor"}}) +
+                           request("command", {{"id", "find"}}) +
+                           request("wait", {{"visible", "findQuery"}}) +
+                           request("insert", {{"target", "findQuery"}, {"text", "value"}}) +
+                           request("widget", {{"target", "findQuery"}}) +
+                           request("key", {{"key", "Esc"}, {"target", "findQuery"}}) +
+                           request("assert", {{"hidden", "findBar"}}) +
+                           request("click", {{"target", "top-split"}}) + request("save") +
+                           request("screenshot", {{"path", png}}) + request("state");
+        const auto first = replies_.size();
+        execute(input, 0, {"--disable-clangd"});
+        QVERIFY(replies_.size() >= first + 15);
+        QCOMPARE(replies_.at(first + 8)["result"].toObject()["text"].toString(), "value");
+        const auto state = replies_.last()["result"].toObject();
+        QCOMPARE(state["editors"].toInt(), 2);
+        QVERIFY(!state["modified"].toBool());
+        QCOMPARE(QString::fromUtf8(contents(file)), QString("// 東京\nint value = 1;"));
+        QVERIFY(!QImage(png).isNull());
+    }
+
+    void waitsForClangdAndSelectsARealCompletion() {
+        const auto file = dir_.filePath("point.cpp");
+        const QString code = "struct Point { int xcoord; };\nint main(){Point p;return p.xc;}";
+        const auto input =
+            request("new", {{"path", file}}) + request("setText", {{"text", code}}) +
+            request("select", {{"start", code.lastIndexOf(".xc") + 3}}) +
+            request("wait", {{"diagnostic", "xc"}, {"timeoutMs", 12000}}) +
+            request("command", {{"id", "completion"}}, "complete") +
+            request("wait", {{"suggestion", "xcoord"}, {"timeoutMs", 10000}}) +
+            request("key", {{"key", "Tab"}, {"target", "codeEditor"}}) +
+            request("assert", {{"contains", "p.xcoord;"}}) +
+            request("wait", {{"diagnostics", 0}, {"busy", false}, {"timeoutMs", 5000}});
+        execute(input, 0);
+        QVERIFY(!QFile::exists(file));
+        const bool traced = std::any_of(logs_.cbegin(), logs_.cend(), [](const QJsonObject& e) {
+            return e["requestId"].toString() == "complete" &&
+                   e["event"].toString() == "clangd.request" && e["outcome"].toString() == "ok";
+        });
+        QVERIFY(traced);
+    }
+
+    void acceptsExtensionSnippetByClickAndSharesACallerTrace() {
+        const QString traceId = "47ee50fac9fe49dfad0b3aa4c93caf63";
+        const auto first = replies_.size();
+        const auto input =
+            request("new") + request("commands") + request("insert", {{"text", "forr"}}) +
+            request("command", {{"id", "completion"}}) + request("wait", {{"suggestion", "forr"}}) +
+            request("click", {{"target", "suggestions"}, {"row", 0}}) +
+            request("assert", {{"selection", "items"}}) + request("insert", {{"text", "values"}}) +
+            request("key", {{"key", "Tab"}}) +
+            request("assert", {{"line", 2}, {"column", 5}, {"contains", "item : values"}}) +
+            QJsonDocument(
+                QJsonObject{{"method", "state"}, {"traceId", traceId}, {"id", "published.trace"}})
+                .toJson(QJsonDocument::Compact) +
+            '\n';
+        execute(input, 0);
+        QCOMPARE(replies_.size() - first, 11);
+        QCOMPARE(replies_.constLast()["traceId"].toString(), traceId);
+        const bool related =
+            std::any_of(logs_.cbegin(), logs_.cend(), [&](const QJsonObject& entry) {
+                return entry["requestId"].toString() == "published.trace" &&
+                       entry["traceId"].toString() == traceId;
+            });
+        QVERIFY(related);
+    }
+
+    void cliSchemasMatchThePublishedContracts() {
+        for (const QString& name : QStringList{"request", "response", "log"}) {
+            QProcess app;
+            app.start(CPPCODE_EXECUTABLE, {"--schema", name});
+            QVERIFY(app.waitForFinished(10000));
+            QCOMPARE(app.exitCode(), 0);
+            const auto expected =
+                contents(QDir(CPPCODE_SCHEMA_DIR).absoluteFilePath(name + ".schema.json"));
+            QVERIFY(!expected.isEmpty());
+            QCOMPARE(app.readAllStandardOutput(), expected);
+        }
+    }
+
+    void abortsScriptAfterFailureAndDoesNotOverwriteExistingFiles() {
+        const auto existing = dir_.filePath("original.png");
+        QFile image(existing);
+        QVERIFY(image.open(QIODevice::NewOnly | QIODevice::WriteOnly));
+        QCOMPARE(image.write("original"), 8);
+        image.close();
+        const auto scenario = request("screenshot", {{"path", existing}}) + request("state");
+        QFile script(dir_.filePath("test.jsonl"));
+        QVERIFY(script.open(QIODevice::NewOnly | QIODevice::WriteOnly));
+        QCOMPARE(script.write(scenario), scenario.size());
+        script.close();
+        const auto first = replies_.size();
+        execute({}, 1, {"--script", script.fileName()});
+        QCOMPARE(replies_.size() - first, 1);
+        QCOMPARE(replies_.last()["error"].toObject()["code"].toString(), "io_error");
+        QCOMPARE(contents(existing), QByteArray("original"));
+    }
+
+    void rejectsBadRequestsWithoutLosingTheStream() {
+        const auto input = QByteArray("bad json\n") + request("unknown") +
+                           request("cursor", {{"line", 0}}) + request("new") +
+                           request("insert", {{"text", "🌟"}}) + request("select", {{"start", 1}}) +
+                           request("command", {{"id", "doesNotExist"}}) +
+                           request("wait", {{"text", "never"}, {"timeoutMs", 20}}) +
+                           request("assert", {{"text", "no"}}) + request("state", {{"extra", 1}}) +
+                           request("state").trimmed();
+        const auto first = replies_.size();
+        execute(input, 1, {}, false);
+        const QStringList codes{"invalid_json",
+                                "unknown_method",
+                                "invalid_params",
+                                "",
+                                "",
+                                "invalid_range",
+                                "not_found",
+                                "timeout",
+                                "assertion_failed",
+                                "invalid_params",
+                                ""};
+        QCOMPARE(replies_.size() - first, codes.size());
+        for (int i = 0; i < codes.size(); ++i)
+            QCOMPARE(replies_.at(first + i)["error"].toObject()["code"].toString(), codes.at(i));
+        QCOMPARE(replies_.last()["result"].toObject()["text"].toString(), "🌟");
+    }
+
+    void cleanupTestCase() {
+        const bool hasInput = !validRequests_.isEmpty();
+        if (hasInput)
+            validate("request", validRequests_);
+        const bool executed = !replies_.isEmpty();
+        if (executed) {
+            validate("response", replies_);
+            validate("log", logs_);
+        }
+    }
+};
+QTEST_GUILESS_MAIN(AutomationTest)
+#include "automation_test.moc"

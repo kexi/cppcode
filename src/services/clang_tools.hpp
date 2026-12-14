@@ -15,6 +15,9 @@ public:
     bool beforeSave(Buffer* file, const QString& path, CodeEditor* view);
     void inspect(Buffer* file, const QString& root);
     void stop();
+    bool busy() const {
+        return formatter_ || analyzer_;
+    }
 
 signals:
     void message(const QString& text);

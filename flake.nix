@@ -46,6 +46,15 @@
             git
             ripgrep
           ];
+          linuxFonts = pkgs.makeFontsConf {
+            fontDirectories = [
+              pkgs.dejavu_fonts
+              pkgs.ipaexfont
+            ];
+          };
+          setupFonts = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+            export FONTCONFIG_FILE="''${FONTCONFIG_FILE:-${linuxFonts}}"
+          '';
           executable =
             if pkgs.stdenv.hostPlatform.isDarwin then
               "Applications/cppcode.app/Contents/MacOS/cppcode"
@@ -72,11 +81,12 @@
             preCheck = ''
               export QT_QPA_PLATFORM=offscreen
               export HOME="$TMPDIR"
+              ${setupFonts}
             '';
             # The recursive hook also visits plugin executables and can crash in isMachO.
             dontWrapQtApps = true;
             preFixup = ''
-              wrapQtApp "$out/${executable}" --prefix PATH : ${pkgs.lib.makeBinPath tools}
+              wrapQtApp "$out/${executable}" --prefix PATH : ${pkgs.lib.makeBinPath tools} ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "--set-default FONTCONFIG_FILE ${linuxFonts}"}
             '';
           };
         in
@@ -104,6 +114,7 @@
               ]);
             buildInputs = libraries;
             shellHook = ''
+              ${setupFonts}
               export QT_PLUGIN_PATH="${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}''${QT_PLUGIN_PATH:+:}$QT_PLUGIN_PATH"
             '';
           };
