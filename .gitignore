@@ -1,4 +1,5 @@
 /build*/
+/examples/*/build/
 /result
 /result-*
 /.direnv/

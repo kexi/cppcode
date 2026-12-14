@@ -1,6 +1,7 @@
 #pragma once
 #include "app/picker.hpp"
 #include "editor/code_editor.hpp"
+#include "services/build.hpp"
 #include "services/clang_tools.hpp"
 #include "services/extensions.hpp"
 #include "services/git.hpp"
@@ -55,7 +56,7 @@ public:
     }
     void runCommand(const QString& id);
     bool toolsBusy() const {
-        return indexing_ || git_.busy() || clang_.busy() || clangd_.busy() ||
+        return indexing_ || build_.busy() || git_.busy() || clang_.busy() || clangd_.busy() ||
                extensions_.findChild<Job*>();
     }
     QHash<QString, QString> openTexts() const;
@@ -98,6 +99,11 @@ private:
     void setupSearch();
     void setupGit();
     void setupTerminal();
+    void setupBuild();
+    Build::Task defaultTask() const;
+    void startBuild(Build::Task task, bool debug = false);
+    void chooseTarget(bool execute, bool debug);
+    void updateBuildIssues(const QVector<Diagnostic>& issues);
     Terminal* startTerminal(const QString& program, const QStringList& arguments,
                             const QString& directory);
     void setupLanguage();
@@ -172,6 +178,11 @@ private:
     quint64 completionGeneration_ = 0;
     Extensions extensions_;
     GitRepository git_;
+    Build build_;
+    QHash<QString, QVector<Diagnostic>> buildIssues_;
+    bool hasBuildIssues_ = false;
+    QString target_;
+    QPointer<Terminal> runTerminal_;
     TerminalPanel* terminal_{};
     FindBar* findBar_{};
     QTreeWidget* extensionList_{};

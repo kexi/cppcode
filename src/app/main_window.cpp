@@ -31,6 +31,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setupSearch();
     setupGit();
     setupTerminal();
+    setupBuild();
     createClangCommands();
     setupLanguage();
     setupExtensions();
@@ -624,30 +625,34 @@ void MainWindow::refreshProblems() {
     problems_->clear();
     int errors = 0;
     int warnings = 0;
-    for (auto* file : std::as_const(documents_)) {
-        for (const auto& d : file->issues()) {
-            const bool error = d.severity == Severity::Error;
-            const bool warning = d.severity == Severity::Warning;
-            errors += error;
-            warnings += warning;
-            auto* item = new QTreeWidgetItem(
-                problems_,
-                {d.message, d.path.isEmpty() ? file->name() : QFileInfo(d.path).fileName(),
-                 QString("%1:%2").arg(d.line).arg(d.column), d.source});
-            item->setIcon(0, icon(error     ? "error"
-                                  : warning ? "warning"
-                                            : "info",
-                                  error     ? colors().red
-                                  : warning ? colors().yellow
-                                            : colors().blue));
-            item->setData(0, Qt::UserRole, d.path);
-            item->setData(1, Qt::UserRole, d.line);
-            item->setData(2, Qt::UserRole, d.column);
-            item->setData(3, Qt::UserRole, QVariant::fromValue(file));
-            item->setToolTip(0, d.message);
-            item->setToolTip(1, d.path);
-        }
-    }
+    const auto addIssue = [&](const Diagnostic& d, Buffer* file) {
+        const bool error = d.severity == Severity::Error;
+        const bool warning = d.severity == Severity::Warning;
+        errors += error;
+        warnings += warning;
+        auto* item = new QTreeWidgetItem(
+            problems_,
+            {d.message, d.path.isEmpty() && file ? file->name() : QFileInfo(d.path).fileName(),
+             QString("%1:%2").arg(d.line).arg(d.column), d.source});
+        item->setIcon(0, icon(error     ? "error"
+                              : warning ? "warning"
+                                        : "info",
+                              error     ? colors().red
+                              : warning ? colors().yellow
+                                        : colors().blue));
+        item->setData(0, Qt::UserRole, d.path);
+        item->setData(1, Qt::UserRole, d.line);
+        item->setData(2, Qt::UserRole, d.column);
+        item->setData(3, Qt::UserRole, QVariant::fromValue(file));
+        item->setToolTip(0, d.message);
+        item->setToolTip(1, d.path);
+    };
+    for (auto* file : std::as_const(documents_))
+        for (const auto& issue : file->issues())
+            addIssue(issue, file);
+    for (const auto& entries : std::as_const(buildIssues_))
+        for (const auto& issue : entries)
+            addIssue(issue, nullptr);
     const int count = problems_->topLevelItemCount();
     const bool empty = count == 0;
     if (empty) {

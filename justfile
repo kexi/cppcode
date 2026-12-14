@@ -25,6 +25,7 @@ test-app: build-app
 test-terminal: build-app
     QT_QPA_PLATFORM=offscreen ./build/terminal_test
     QT_QPA_PLATFORM=offscreen ./build/automation_test operatesTerminalAndCorrelatesItsExit
+    QT_QPA_PLATFORM=offscreen ./build/build_test runsFileInTheIntegratedTerminal
 
 # macOS の選択項目が行更新後もアクセシビリティ API から読めるか検証する
 test-accessibility: build-app

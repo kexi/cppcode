@@ -41,11 +41,16 @@
               apple-sdk_26
               (darwinMinVersionHook "14.4")
             ];
-          tools = with pkgs; [
-            clang-tools
-            git
-            ripgrep
-          ];
+          tools =
+            with pkgs;
+            [
+              clang-tools
+              git
+              ripgrep
+              cmake
+              ninja
+            ]
+            ++ lib.optionals stdenv.hostPlatform.isLinux [ stdenv.cc ];
           linuxFonts = pkgs.makeFontsConf {
             fontDirectories = [
               pkgs.dejavu_fonts
