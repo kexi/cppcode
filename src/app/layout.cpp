@@ -1,3 +1,4 @@
+#include "app/find_bar.hpp"
 #include "app/icons.hpp"
 #include "app/main_window.hpp"
 #include "app/theme.hpp"
@@ -342,6 +343,8 @@ void MainWindow::createLayout() {
     strip->addWidget(locate);
     crumbs->setFixedHeight(29);
     editorLayout->addWidget(crumbs);
+    findBar_ = new FindBar;
+    editorLayout->addWidget(findBar_);
     editorLayout->addWidget(groups_, 1);
     deck_->addWidget(body);
     bottom_ = new QTabWidget;

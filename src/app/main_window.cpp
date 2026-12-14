@@ -28,6 +28,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     loadOptions();
     createLayout();
     createCommands();
+    setupSearch();
     createClangCommands();
     setupExtensions();
     updateRecentMenu();

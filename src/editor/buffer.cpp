@@ -82,6 +82,21 @@ void Buffer::changeMetadata(Encoding nextEncoding, Eol nextEol) {
     emit metadataChanged();
 }
 
+bool Buffer::edit(const QVector<Match>& edits) {
+    const bool valid = !edits.isEmpty() && validEdits(text(), edits);
+    if (!valid)
+        return false;
+    QTextCursor cursor(&document);
+    cursor.beginEditBlock();
+    for (auto it = edits.crbegin(); it != edits.crend(); ++it) {
+        cursor.setPosition(it->start);
+        cursor.setPosition(it->start + it->length, QTextCursor::KeepAnchor);
+        cursor.insertText(it->replacement);
+    }
+    cursor.endEditBlock();
+    return true;
+}
+
 void Buffer::replaceAll(const QString& replacement) {
     const bool same = text() == replacement;
     if (same)

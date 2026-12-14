@@ -1,6 +1,7 @@
 #pragma once
 #include "core/files.hpp"
 #include "core/process.hpp"
+#include "core/search.hpp"
 #include "editor/highlighter.hpp"
 
 #include <QPointer>
@@ -18,6 +19,7 @@ public:
     void load(QString fileName, TextFile file);
     SaveResult save(const QString& fileName, bool overwrite = false);
     void changeMetadata(Encoding encoding, Eol eol);
+    bool edit(const QVector<Match>& edits);
     void replaceAll(const QString& replacement);
     void setIssues(const QString& source, const QVector<Diagnostic>& issues);
     QVector<Diagnostic> issues() const;
