@@ -21,6 +21,10 @@ run-app *args: build-app
 test-app: build-app
     ctest --test-dir build --output-on-failure
 
+# macOS の選択項目が行更新後もアクセシビリティ API から読めるか検証する
+test-accessibility: build-app
+    QT_QPA_PLATFORM=cocoa ./build/accessibility_test
+
 # GPU が認識できない場合も失敗として Metal 4 の描画結果を比較する
 test-metal: build-app
     CPPCODE_REQUIRE_METAL=1 ctest --test-dir build -R '^canvas_test$' --verbose

@@ -65,6 +65,10 @@ just check-all
 
 `just install-hooks` でコミット前の検査を有効にします。`nix fmt` で C++、Objective-C++、Nix と justfile をまとめて整形できます。コンパイルデータベースは `build/compile_commands.json` に生成されます。
 
+## macOS のアクセシビリティ
+
+macOS は Qt 6.12.1 以降でビルドします。Qt 6.12.0 では、リストの更新後に支援技術が選択中の項目を取得するとクラッシュする場合があります（[QTBUG-149612](https://qt-project.atlassian.net/browse/QTBUG-149612)）。旧版をビルド済みの場合は新しい `nix develop` 環境で `cmake --fresh -S . -B build -G Ninja` を実行してからビルドしてください。`just test-accessibility` は実際の Cocoa ウィンドウを使い、行を削除しても選択が保持されることを確かめます。
+
 ## Metal 4 の検証
 
 macOS 26 以降、対応 GPU、macOS 26 以降の SDK を使って `just test-metal` を実行すると、実機で描画したフレームを読み戻し、CPU の描画結果と比較します。通常テストは GPU が利用できないときにこの比較のみをスキップします。
