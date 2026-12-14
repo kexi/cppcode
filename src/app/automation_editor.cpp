@@ -1,5 +1,6 @@
 #include "app/automation.hpp"
 #include "app/main_window.hpp"
+#include "editor/terminal.hpp"
 
 #include <QAction>
 #include <QApplication>
@@ -117,6 +118,11 @@ bool Automation::matches() const {
         else if (const bool output = key == "outputContains"; output) {
             auto* panel = window_.findChild<QPlainTextEdit*>("output");
             match = panel && panel->toPlainText().contains(text);
+        } else if (const bool terminal = key == "terminalContains" || key == "terminalRunning";
+                   terminal) {
+            auto* view = qobject_cast<Terminal*>(target("terminalScreen"));
+            match = view && (key == "terminalRunning" ? view->running() == value.toBool()
+                                                      : view->text().contains(text));
         } else if (const bool file = key == "file"; file)
             match = data["file"].toString() == absolutePath(text);
         else

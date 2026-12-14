@@ -2,6 +2,7 @@
 
 #include <QImage>
 #include <QJsonArray>
+#include <QStandardPaths>
 #include <QTest>
 
 using namespace cppcode;
@@ -51,6 +52,12 @@ class AutomationTest : public QObject {
                  bool valid = true) {
         QProcess app;
         app.setWorkingDirectory(dir_.path());
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("SHELL", QStandardPaths::findExecutable("bash"));
+        env.insert("HOME", dir_.path());
+        env.remove("BASH_ENV");
+        env.remove("ENV");
+        app.setProcessEnvironment(env);
         app.start(CPPCODE_EXECUTABLE, QStringList{"--headless"} + options);
         QVERIFY(app.waitForStarted());
         QCOMPARE(app.write(input), input.size());
@@ -153,6 +160,36 @@ private slots:
         QVERIFY(!state["modified"].toBool());
         QCOMPARE(QString::fromUtf8(contents(file)), QString("// 東京\nint value = 1;"));
         QVERIFY(!QImage(png).isNull());
+    }
+
+    void operatesTerminalAndCorrelatesItsExit() {
+        const bool sandbox = qEnvironmentVariableIsSet("CPPCODE_PACKAGE_TEST");
+        if (sandbox)
+            QSKIP("Native CI exercises interactive terminals outside the Nix sandbox.");
+        const auto input =
+            request("command", {{"id", "terminalNew"}}, "terminal-start") +
+            request("wait", {{"visible", "terminalScreen"}, {"terminalRunning", true}}) +
+            request("insert",
+                    {{"target", "terminalScreen"}, {"text", "printf 'result=%d\\n' 742; exit 0"}}) +
+            request("key", {{"target", "terminalScreen"}, {"key", "Return"}}) +
+            request("wait", {{"terminalRunning", false}, {"terminalContains", "result=742"}}) +
+            request("widget", {{"target", "terminalScreen"}});
+        const auto first = replies_.size();
+        execute(input, 0);
+        QCOMPARE(replies_.size(), first + 6);
+        QVERIFY(replies_.last()["result"].toObject()["text"].toString().contains("result=742"));
+        const auto trace = replies_.at(first)["traceId"];
+        bool ended = false;
+        for (const auto& item : std::as_const(logs_)) {
+            const bool terminal =
+                item["event"] == "terminal" && item["phase"] == "end" && item["traceId"] == trace;
+            if (!terminal)
+                continue;
+            QCOMPARE(item["requestId"].toString(), "terminal-start");
+            QCOMPARE(item["outcome"].toString(), "ok");
+            ended = true;
+        }
+        QVERIFY(ended);
     }
 
     void waitsForClangdAndSelectsARealCompletion() {

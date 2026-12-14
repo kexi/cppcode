@@ -1,5 +1,6 @@
 #include "app/automation.hpp"
 #include "app/main_window.hpp"
+#include "editor/terminal.hpp"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
@@ -35,6 +36,9 @@ QJsonObject inspect(QWidget* widget) {
     const auto* text = qobject_cast<QPlainTextEdit*>(widget);
     if (text)
         data.insert("text", text->toPlainText());
+    const auto* terminal = qobject_cast<Terminal*>(widget);
+    if (terminal)
+        data.insert("text", terminal->text());
     const auto* table = qobject_cast<QAbstractItemView*>(widget);
     const bool hasRows = table && table->model();
     if (hasRows) {
@@ -156,7 +160,9 @@ Automation::Response Automation::interact() {
     auto* edit = qobject_cast<QPlainTextEdit*>(widget);
     auto* line = qobject_cast<QLineEdit*>(widget);
     const auto text = params_.value("text").toString();
-    const bool writable = ((edit && !edit->isReadOnly()) || (line && !line->isReadOnly())) &&
+    auto* terminal = qobject_cast<Terminal*>(widget);
+    const bool writable = ((edit && !edit->isReadOnly()) || (line && !line->isReadOnly()) ||
+                           (terminal && terminal->running())) &&
                           text.isValidUtf16() && !text.contains(QChar::Null);
     if (!writable)
         return error("blocked", "書き込み可能な入力欄を指定してください。");
