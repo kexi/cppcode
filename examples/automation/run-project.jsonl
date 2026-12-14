@@ -1,0 +1,5 @@
+{"id":"test","method":"command","params":{"id":"cmakeTest"}}
+{"method":"wait","params":{"busy":false,"outputContains":"100% tests passed","timeoutMs":60000}}
+{"id":"run","method":"command","params":{"id":"run"}}
+{"method":"wait","params":{"busy":false,"terminalContains":"Sirius","terminalRunning":false,"timeoutMs":30000}}
+{"method":"widget","params":{"target":"terminalScreen"}}

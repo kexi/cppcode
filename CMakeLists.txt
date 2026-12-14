@@ -26,6 +26,9 @@ add_library(workbench STATIC
     src/core/protocol.cpp
     src/platform/canvas.cpp
     src/platform/pty.cpp
+    src/services/build.cpp
+    src/services/cmake_targets.cpp
+    src/app/build_commands.cpp
     src/editor/terminal.cpp
     src/editor/terminal_input.cpp
     src/app/terminal_panel.cpp
@@ -125,6 +128,7 @@ if(BUILD_TESTING)
     cppcode_test(core_test)
     cppcode_test(git_test)
     cppcode_test(terminal_test)
+    cppcode_test(build_test)
     cppcode_test(trace_test)
     cppcode_test(automation_test)
     add_dependencies(automation_test cppcode)

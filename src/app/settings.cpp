@@ -118,7 +118,7 @@ void MainWindow::settingsDialog() {
         label("実行ファイルのパスを指定できます。空欄なら自動で検索します。", "muted"));
     QMap<QString, QLineEdit*> paths;
     for (const auto* name :
-         {"clang-format", "clang-tidy", "clangd", "clang++", "cmake", "lldb-dap", "git"}) {
+         {"clang-format", "clang-tidy", "clangd", "clang++", "cmake", "ctest", "lldb-dap", "git"}) {
         auto* path = new QLineEdit(settings_.value(QString("tools/") + name).toString());
         path->setPlaceholderText(findTool(name));
         path->setClearButtonEnabled(true);
