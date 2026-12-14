@@ -13,9 +13,55 @@
 #include <QStyleFactory>
 #include <QTemporaryDir>
 #include <cstdio>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <utility>
 
 using namespace cppcode;
 namespace {
+int startupError(const QString& reason) {
+    trace::start();
+    trace::event("cli.error", {{"reason", reason}}, "error");
+    trace::stop();
+    return 2;
+}
+
+bool sharesInput(const QCommandLineParser& cli, const QString& log) {
+    auto paths = cli.positionalArguments();
+    const auto script = cli.value("script");
+    const bool fileInput = !script.isEmpty() && script != "-";
+    if (fileInput)
+        paths.append(script);
+    const auto destination = QDir::cleanPath(QFileInfo(log).absoluteFilePath());
+    struct stat output{};
+    const bool exists = ::stat(QFile::encodeName(log).constData(), &output) == 0;
+    // String comparison misses hard links and redirected standard input.
+    const auto same = [&output](const struct stat& source) {
+        return output.st_dev == source.st_dev && output.st_ino == source.st_ino;
+    };
+    for (const auto& path : std::as_const(paths)) {
+        const bool identical = QDir::cleanPath(QFileInfo(path).absoluteFilePath()) == destination;
+        struct stat input{};
+        const bool alias =
+            exists && ::stat(QFile::encodeName(path).constData(), &input) == 0 && same(input);
+        if (identical || alias)
+            return true;
+    }
+    const bool useStdin =
+        !fileInput && (cli.isSet("automation") || cli.isSet("headless") || cli.isSet("script"));
+    struct stat redirected{};
+    return exists && useStdin && S_ISREG(output.st_mode) &&
+           ::fstat(STDIN_FILENO, &redirected) == 0 && same(redirected);
+}
+
+int startLogging(const QCommandLineParser& cli) {
+    const auto log = cli.value("log-file");
+    const bool conflict = !log.isEmpty() && log != "-" && sharesInput(cli, log);
+    if (conflict)
+        return startupError("log_input_conflict");
+    return trace::start(log) ? 0 : startupError("log_open_failed");
+}
+
 class Application final : public QApplication {
 public:
     using QApplication::QApplication;
@@ -72,7 +118,10 @@ int main(int argc, char* argv[]) {
     const bool automation = cli.isSet("headless") || cli.isSet("automation") || cli.isSet("script");
     if (automation)
         QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
-    const bool earlyLog = parsed && !query && trace::start(cli.value("log-file"));
+    const bool earlyLog = parsed && !query;
+    const int status = earlyLog ? startLogging(cli) : 0;
+    if (status)
+        return status;
     Application app(argc, argv);
     app.setOrganizationName("Kexi");
     app.setOrganizationDomain("kexi.dev");
@@ -82,6 +131,9 @@ int main(int argc, char* argv[]) {
     auto font = app.font();
     font.setPixelSize(13);
     app.setFont(font);
+    const bool validOptions = cli.parse(app.arguments());
+    if (!validOptions)
+        return startupError("invalid_arguments");
     cli.process(app);
     const bool schema = cli.isSet("schema");
     if (schema) {
@@ -90,20 +142,16 @@ int main(int argc, char* argv[]) {
         const auto kind = cli.value("schema");
         QFile file(":/schemas/" + kind + ".schema.json");
         const bool valid = kinds.contains(kind) && file.open(QIODevice::ReadOnly);
-        if (!valid) {
-            std::fputs("指定されたスキーマがありません。\n", stderr);
-            return 2;
-        }
+        if (!valid)
+            return startupError("unknown_schema");
         const auto bytes = file.readAll();
         const auto count =
             std::fwrite(bytes.constData(), 1, static_cast<size_t>(bytes.size()), stdout);
         return count == static_cast<size_t>(bytes.size()) ? 0 : 1;
     }
-    const bool logging = earlyLog || trace::start(cli.value("log-file"));
-    if (!logging) {
-        std::fputs("ログファイルを開けません。\n", stderr);
-        return 2;
-    }
+    const int logStatus = earlyLog ? 0 : startLogging(cli);
+    if (logStatus)
+        return logStatus;
     const bool headless = cli.isSet("headless");
     const bool automate = headless || cli.isSet("automation") || cli.isSet("script");
     std::unique_ptr<QTemporaryDir> settings;
