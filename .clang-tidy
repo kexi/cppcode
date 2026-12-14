@@ -1,0 +1,25 @@
+Checks: >
+  -*,
+  clang-analyzer-core.*,
+  clang-analyzer-cplusplus.*,
+  clang-analyzer-deadcode.*,
+  bugprone-argument-comment,
+  bugprone-branch-clone,
+  bugprone-dangling-handle,
+  bugprone-infinite-loop,
+  bugprone-macro-parentheses,
+  bugprone-misplaced-widening-cast,
+  bugprone-move-forwarding-reference,
+  bugprone-narrowing-conversions,
+  bugprone-parent-virtual-call,
+  bugprone-suspicious-semicolon,
+  bugprone-unchecked-optional-access,
+  bugprone-use-after-move,
+  modernize-use-nullptr,
+  performance-for-range-copy,
+  performance-unnecessary-copy-initialization,
+  readability-container-size-empty
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*(src|plugins|tests)/.*'
+CheckOptions:
+  bugprone-narrowing-conversions.WarnOnIntegerNarrowingConversion: false
