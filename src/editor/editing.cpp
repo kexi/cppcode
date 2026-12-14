@@ -485,7 +485,9 @@ void CodeEditor::keyPressEvent(QKeyEvent* event) {
     const bool request =
         !event->text().isEmpty() && !(mods & (Qt::ControlModifier | Qt::MetaModifier)) &&
         (punctuation || (event->text().front().isLetterOrNumber() && prefix().size() >= 2));
-    if (request)
+    if (request) {
+        completionOrigin_ = trace::current();
         completionTimer_.start();
+    }
 }
 } // namespace cppcode

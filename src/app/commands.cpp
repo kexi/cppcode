@@ -26,7 +26,12 @@ QAction* MainWindow::command(const QString& group, const QString& id, const QStr
         action->setShortcut(QKeySequence(key));
     action->setProperty("defaultKey", shortcut);
     action->setShortcutVisibleInContextMenu(true);
-    connect(action, &QAction::triggered, this, callback);
+    connect(action, &QAction::triggered, this, [id, callback] {
+        trace::Span command("command", {{"command", id}});
+        const trace::Scope scope(command.context());
+        callback();
+        command.finish();
+    });
     addAction(action);
     auto* menu = menus_.value(group);
     if (menu)

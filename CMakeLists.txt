@@ -22,6 +22,7 @@ add_library(workbench STATIC
     src/core/files.cpp
     src/core/search.cpp
     src/core/process.cpp
+    src/core/trace.cpp
     src/core/protocol.cpp
     src/platform/canvas.cpp
     src/services/clang_tools.cpp
@@ -56,6 +57,7 @@ target_link_libraries(workbench PUBLIC Qt6::Widgets Qt6::Concurrent PkgConfig::V
 target_compile_options(workbench PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(cppcode MACOSX_BUNDLE src/app/main.cpp)
 target_link_libraries(cppcode PRIVATE workbench)
+qt_add_resources(cppcode "schemas" PREFIX "/" FILES schemas/log.schema.json)
 if(APPLE)
     set(extension_root "${CMAKE_BINARY_DIR}/cppcode.app/Contents/PlugIns/CppCode")
 else()
@@ -101,6 +103,8 @@ if(BUILD_TESTING)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
     endfunction()
     cppcode_test(core_test)
+    cppcode_test(trace_test)
+    target_compile_definitions(trace_test PRIVATE CPPCODE_SCHEMA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/schemas")
     cppcode_test(canvas_test)
     cppcode_test(editor_test)
     cppcode_test(workbench_test)

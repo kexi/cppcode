@@ -26,15 +26,27 @@ Job* Job::run(QObject* owner, Command command, Completion callback) {
     return new Job(owner, command, std::move(callback));
 }
 
+namespace {
+QString toolName(const QString& path) {
+    const auto name = QFileInfo(path).fileName();
+    static const QStringList known{"clang-format", "clang-tidy", "clangd",   "cmake", "ctest",
+                                   "git",          "clang++",    "lldb-dap", "rg"};
+    return known.contains(name) ? name : QString("external");
+}
+} // namespace
 Job::Job(QObject* owner, const Command& command, Completion callback)
-    : QObject(owner), callback_(std::move(callback)), limit_(command.byteLimit) {
+    : QObject(owner), callback_(std::move(callback)), limit_(command.byteLimit),
+      span_("tool", {{"tool", toolName(command.program)}, {"inputBytes", command.input.size()}}) {
     process_.setWorkingDirectory(command.directory);
     auto env = QProcessEnvironment::systemEnvironment();
     env.insert("NO_COLOR", "1");
     env.insert("GIT_TERMINAL_PROMPT", "0");
     process_.setProcessEnvironment(env);
     timer_.setSingleShot(true);
-    connect(&timer_, &QTimer::timeout, this, [this] { abort("実行がタイムアウトしました。"); });
+    connect(&timer_, &QTimer::timeout, this, [this] {
+        outcome_ = "timeout";
+        abort("実行がタイムアウトしました。");
+    });
     connect(&process_, &QProcess::readyReadStandardOutput, this, [this] { collect(false); });
     connect(&process_, &QProcess::readyReadStandardError, this, [this] { collect(true); });
     connect(&process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
@@ -99,10 +111,12 @@ void Job::collect(bool errorStream) {
         return;
     }
     (errorStream ? result_.err : result_.out).append(bytes);
+    const trace::Scope active(span_.context());
     emit output(bytes, errorStream);
 }
 
 void Job::cancel() {
+    outcome_ = "cancelled";
     abort("中止しました。");
 }
 
@@ -126,6 +140,11 @@ void Job::finish(int code) {
     collect(false);
     collect(true);
     result_.code = code;
+    const trace::Scope active(span_.context());
+    const auto status = outcome_.isEmpty() ? (result_.ok() ? "ok" : "error") : outcome_;
+    span_.finish(status, {{"exitCode", code},
+                          {"outputBytes", result_.out.size()},
+                          {"errorBytes", result_.err.size()}});
     auto callback = std::exchange(callback_, {});
     deleteLater();
     callback(result_);

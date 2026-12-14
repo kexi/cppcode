@@ -62,13 +62,18 @@ void Buffer::load(QString fileName, TextFile file) {
 }
 
 SaveResult Buffer::save(const QString& fileName, bool overwrite) {
+    trace::Span span("editor.save");
+    const trace::Scope scope(span.context());
     const auto target = normalizedPath(fileName);
     const bool rename = target != path;
     TextFile file{text(), encoding, eol, rename ? QByteArray{} : fingerprint};
     const auto result = writeFile(target, file, overwrite);
     const bool saved = result.status == SaveStatus::Saved;
-    if (!saved)
+    if (!saved) {
+        span.finish("error",
+                    {{"reason", result.status == SaveStatus::Conflict ? "conflict" : "write"}});
         return result;
+    }
     fingerprint = file.fingerprint;
     path = normalizedPath(target);
     externalChange = false;
@@ -76,6 +81,7 @@ SaveResult Buffer::save(const QString& fileName, bool overwrite) {
         highlighter.setLanguage(languageId(name()));
     document.setModified(false);
     emit metadataChanged();
+    span.finish();
     return result;
 }
 

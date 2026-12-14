@@ -114,11 +114,14 @@ void LanguageServer::open(Buffer* file) {
         return;
     auto& doc = documents_[path];
     doc.file = file;
+    doc.context = trace::current();
     doc.change = connect(&file->document, &QTextDocument::contentsChange, this,
-                         [this](int, int removed, int added) {
+                         [this, path](int, int removed, int added) {
                              const bool changed = added || removed;
-                             if (changed)
+                             if (changed) {
+                                 documents_[path].context = trace::current();
                                  debounce_.start();
+                             }
                          });
     const bool first = !channel_;
     if (first)
@@ -198,14 +201,19 @@ void LanguageServer::notify(const QString& method, const QJsonObject& params) {
 
 void LanguageServer::call(const QString& method, const QJsonObject& params, Reply reply) {
     const int id = ++sequence_;
-    requests_.insert(id, std::move(reply));
+    auto span = std::make_shared<trace::Span>("clangd.request",
+                                              QJsonObject{{"method", method}, {"protocolId", id}});
+    requests_.insert(id, {std::move(reply), std::move(span)});
     channel_->send({{"jsonrpc", "2.0"}, {"id", id}, {"method", method}, {"params", params}});
     QTimer::singleShot(15000, this, [this, id] {
         auto expired = requests_.take(id);
-        if (!expired)
+        const bool pending = bool(expired.callback);
+        if (!pending)
             return;
+        const trace::Scope scope(expired.span->context());
+        expired.span->finish("timeout");
         notify("$/cancelRequest", {{"id", id}});
-        expired({}, "clangd の応答がタイムアウトしました。");
+        expired.callback({}, "clangd の応答がタイムアウトしました。");
     });
 }
 
@@ -226,6 +234,12 @@ void LanguageServer::sync(const QString& path) {
     const bool opening = !doc.version;
     doc.sent = file->revision();
     doc.version = ++version_;
+    const bool outsideRequest = doc.context.traceId.isEmpty();
+    if (outsideRequest)
+        doc.context = trace::root();
+    const trace::Scope scope(doc.context);
+    trace::event("clangd.sync",
+                 {{"documentVersion", doc.version}, {"kind", opening ? "open" : "change"}});
     auto info = identifier(path);
     info.insert("version", doc.version);
     const auto text = file->text();
@@ -265,11 +279,13 @@ void LanguageServer::request(Buffer* file, const QString& method, int offset,
             reply({}, "clangd を起動しています。");
             return;
         }
-        deferred_.append([this, current, file, method, offset, parameters, reply] {
-            const bool live = current();
-            if (live)
-                request(file, method, offset, parameters, reply);
-        });
+        deferred_.append(
+            [this, current, file, method, offset, parameters, reply, context = trace::current()] {
+                const trace::Scope scope(context);
+                const bool live = current();
+                if (live)
+                    request(file, method, offset, parameters, reply);
+            });
         return;
     }
     sync(path);
@@ -284,7 +300,8 @@ void LanguageServer::request(Buffer* file, const QString& method, int offset,
     const bool atCursor = offset >= 0;
     if (atCursor)
         parameters.insert("position", lsp::position(file->document, offset));
-    const auto send = [this, method, parameters, current, reply] {
+    const auto send = [this, method, parameters, current, reply, context = trace::current()] {
+        const trace::Scope scope(context);
         const bool live = current();
         if (!live)
             return;
@@ -323,6 +340,9 @@ void LanguageServer::publish(const QJsonObject& params) {
     const bool current = doc.file && version == doc.version && doc.file->revision() == doc.sent;
     if (!current)
         return;
+    const trace::Scope scope(doc.context);
+    trace::event("clangd.diagnostics", {{"documentVersion", version},
+                                        {"count", params.value("diagnostics").toArray().size()}});
     documents_[path].parsed = true;
     doc.file->setIssues("clangd", lsp::diagnostics(path, params.value("diagnostics").toArray()));
     releaseCompletion(path, version);
@@ -334,10 +354,14 @@ void LanguageServer::receive(const QJsonObject& message) {
     const auto params = message.value("params").toObject();
     const bool response = method.isEmpty() && id.isDouble();
     if (response) {
-        auto reply = requests_.take(id.toInt());
-        if (reply)
-            reply(message.value("result"),
-                  message.value("error").toObject().value("message").toString());
+        auto pending = requests_.take(id.toInt());
+        const bool expected = bool(pending.callback);
+        if (!expected)
+            return;
+        const trace::Scope scope(pending.span->context());
+        const auto error = message.value("error").toObject().value("message").toString();
+        pending.span->finish(error.isEmpty() ? "ok" : "error");
+        pending.callback(message.value("result"), error);
         return;
     }
     const bool request = !id.isUndefined() && channel_;
