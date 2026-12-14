@@ -36,6 +36,17 @@ private slots:
         trace::stop();
     }
 
+    void acceptsStandardErrorPipedToATestRunner() {
+        QProcess child;
+        child.start(QCoreApplication::applicationFilePath(), {"--pipe-probe"});
+        QVERIFY(child.waitForFinished(10000));
+        QCOMPARE(child.exitStatus(), QProcess::NormalExit);
+        QCOMPARE(child.exitCode(), 0);
+        QVERIFY(child.readAllStandardOutput().isEmpty());
+        const auto record = QJsonDocument::fromJson(child.readAllStandardError()).object();
+        QCOMPARE(record["event"].toString(), "probe");
+    }
+
     void tracesToolInputToCallbackWithoutRecordingItsContents() {
         const QString key = "test.never.log.body";
         const auto root = trace::root("format-42");
@@ -113,5 +124,18 @@ private slots:
         QVERIFY2(error.isEmpty(), qPrintable(error));
     }
 };
-QTEST_GUILESS_MAIN(TraceTest)
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    const bool probe = app.arguments().contains("--pipe-probe");
+    if (probe) {
+        const bool opened = trace::start();
+        if (!opened)
+            return 1;
+        trace::event("probe");
+        trace::stop();
+        return 0;
+    }
+    TraceTest suite;
+    return QTest::qExec(&suite, argc, argv);
+}
 #include "trace_test.moc"

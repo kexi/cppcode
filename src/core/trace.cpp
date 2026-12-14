@@ -93,7 +93,9 @@ bool start(const QString& path) {
     const auto mode = QIODevice::WriteOnly | QIODevice::Append;
     if (!standard)
         sink.file.setFileName(path);
-    const bool opened = standard ? sink.file.open(stderr, mode) : sink.file.open(mode);
+    // Appending requires a seek, which fails when stderr is a pipe.
+    const bool opened =
+        standard ? sink.file.open(stderr, QIODevice::WriteOnly) : sink.file.open(mode);
     if (!opened)
         return false;
     sink.session = newId();
