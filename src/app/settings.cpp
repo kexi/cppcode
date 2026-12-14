@@ -109,6 +109,9 @@ void MainWindow::settingsDialog() {
     auto* tidyOnSave = new QCheckBox("保存後に clang-tidy で検査");
     formatOnSave->setChecked(settings_.value("tools/formatOnSave", false).toBool());
     tidyOnSave->setChecked(settings_.value("tools/tidyOnSave", false).toBool());
+    auto* language = new QCheckBox("clangd で C / C++ の入力を支援");
+    language->setChecked(settings_.value("tools/language", true).toBool());
+    programs->addRow(language);
     programs->addRow(formatOnSave);
     programs->addRow(tidyOnSave);
     programs->addRow(
@@ -171,7 +174,8 @@ void MainWindow::settingsDialog() {
             it->action->setShortcut(sequence);
         }
     }
-    bool changed = false;
+    bool changed = language->isChecked() != settings_.value("tools/language", true).toBool();
+    settings_.setValue("tools/language", language->isChecked());
     for (auto it = paths.cbegin(); it != paths.cend(); ++it) {
         const auto key = "tools/" + it.key();
         const auto path = it.value()->text().trimmed();

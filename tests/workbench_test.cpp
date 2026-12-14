@@ -43,6 +43,7 @@ private slots:
         font.setPixelSize(13);
         qApp->setFont(font);
         qApp->setProperty("noGpu", true);
+        qApp->setProperty("noLanguageServer", true);
         workspace_ = temp_.filePath("constellation");
         QVERIFY(QDir().mkpath(workspace_ + "/src"));
         QVERIFY(QDir().mkpath(workspace_ + "/include"));
