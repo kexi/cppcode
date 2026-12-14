@@ -231,6 +231,31 @@ private slots:
         QVERIFY(ended);
     }
 
+    void previewsARealRenameAndUndoesItWithoutSaving() {
+        const auto file = dir_.filePath("rename.cpp");
+        const QString original = "int main(){int before=41;return before+1;}\n";
+        const auto input =
+            request("new", {{"path", file}}) + request("setText", {{"text", original}}) +
+            request("save") + request("cursor", {{"line", 1}, {"column", 17}}) +
+            request("command", {{"id", "renameSymbol"}}, "rename") +
+            request("wait", {{"visible", "renameName"}}) +
+            request("insert", {{"target", "renameName"}, {"text", "after"}}) +
+            request("click", {{"target", "renamePreview"}}) +
+            request("wait", {{"visible", "editPreview"}, {"timeoutMs", 12000}}) +
+            request("click", {{"target", "editApply"}}) +
+            request("wait",
+                    {{"text", "int main(){int after=41;return after+1;}\n"}, {"modified", true}}) +
+            request("command", {{"id", "undo"}}) + request("assert", {{"text", original}});
+        execute(input, 0);
+        QCOMPARE(contents(file), original.toUtf8());
+        const bool traced = std::any_of(logs_.cbegin(), logs_.cend(), [](const QJsonObject& event) {
+            return event["requestId"].toString() == "rename" &&
+                   event["event"].toString() == "workspace.edit" &&
+                   event["outcome"].toString() == "ok";
+        });
+        QVERIFY(traced);
+    }
+
     void waitsForClangdAndSelectsARealCompletion() {
         const auto file = dir_.filePath("point.cpp");
         const QString code = "struct Point { int xcoord; };\nint main(){Point p;return p.xc;}";

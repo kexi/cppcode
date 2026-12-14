@@ -98,8 +98,8 @@ QToolButton#railButton { border-radius: 8px; }
 QToolButton#railButton:checked { background: @hover; }
 QToolButton#statusButton { color: @muted; padding: 1px 5px; }
 QToolButton#statusButton:hover { color: @text; }
-QPushButton#primary { background: @accent; color: @onAccent; font-weight: 600; }
-QPushButton#primary:hover { border-color: @text; }
+QPushButton#primary, QPushButton#editApply { background: @accent; color: @onAccent; font-weight: 600; }
+QPushButton#primary:hover, QPushButton#editApply:hover { border-color: @text; }
 QPushButton#secondary, QPushButton#commandBar { color: @muted; background: @side; border: 1px solid @stroke; }
 QPushButton#commandBar { border-radius: 7px; padding: 4px 12px; }
 QPushButton#secondary:hover, QPushButton#commandBar:hover { background: @hover; color: @text; }

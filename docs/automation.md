@@ -78,6 +78,25 @@ UTF-8 の JSON を 1 行に 1 件送ります。1 行の上限は 1 MiB で空�
 - `visible`、`hidden` でウィジェットの表示状態を指定します。
 - `busy` は索引作成、整形・検査、clangd の要求送信や応答待ち、Git、拡張の処理を表します。通知を受け取ったことを検証する場合は診断文や補完候補を直接条件にしてください。
 
+## シンボル名の変更を確認して取り消す
+
+ワークスペース内の `int main(){int before=41;return before+1;}` を含む C++ ファイルを開いた状態で使います。以下は宣言と参照の両方を変更し、保存せずに元に戻します。
+
+```jsonl
+{"method":"cursor","params":{"line":1,"column":17}}
+{"method":"command","params":{"id":"renameSymbol"}}
+{"method":"wait","params":{"visible":"renameName"}}
+{"method":"insert","params":{"target":"renameName","text":"after"}}
+{"method":"click","params":{"target":"renamePreview"}}
+{"method":"wait","params":{"visible":"editPreview","timeoutMs":12000}}
+{"method":"click","params":{"target":"editApply"}}
+{"method":"wait","params":{"contains":"int after=41;return after+1;","modified":true}}
+{"method":"command","params":{"id":"undo"}}
+{"method":"assert","params":{"contains":"int before=41;return before+1;"}}
+```
+
+診断に対する修正では、`wait` の `diagnostic` で対象の診断を待ってから `codeAction` コマンドを実行します。修正が複数ある場合は候補を選ぶと同じ確認画面を開きます。
+
 ## CMake プロジェクトをテストして実行する
 
 ```console

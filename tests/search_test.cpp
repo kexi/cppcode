@@ -91,16 +91,11 @@ private slots:
         QCOMPARE(window.editor()->textCursor().selectedText(), QString("cat2"));
         window.runCommand("close");
         QTRY_COMPARE(tree->topLevelItemCount(), 2);
-        bool shown = false;
-        QTimer::singleShot(0, &window, [&] {
-            auto* preview = window.findChild<QDialog*>("editPreview");
-            if (!preview)
-                return;
-            shown = preview->findChild<QTreeWidget*>()->topLevelItemCount() == 2;
-            preview->accept();
-        });
         window.findChild<QToolButton*>("workspaceAll")->click();
-        QVERIFY(shown);
+        auto* preview = window.findChild<QDialog*>("editPreview");
+        QVERIFY(preview && preview->isVisible());
+        QCOMPARE(preview->findChild<QTreeWidget*>()->topLevelItemCount(), 2);
+        preview->accept();
         QVERIFY(window.findBuffer(b));
         QCOMPARE(window.findBuffer(a)->text(), QString("one\n犬1"));
         QCOMPARE(window.findBuffer(b)->text(), QString("🌟 犬2"));
@@ -120,11 +115,11 @@ private slots:
         window.start({folder.path(), a, b}, false);
         const QMap<QString, FileEdit> edits{{a, {textDigest("a"), {{0, 1, "A"}}}},
                                             {b, {textDigest("b"), {{0, 1, "B"}}}}};
-        QTimer::singleShot(0, &window, [&] {
-            window.findBuffer(b)->replaceAll("new");
-            window.findChild<QDialog*>("editPreview")->accept();
-        });
-        QVERIFY(!window.applyWorkspaceEdit("Rename", edits));
+        window.applyWorkspaceEdit("Rename", edits);
+        auto* preview = window.findChild<QDialog*>("editPreview");
+        QVERIFY(preview && preview->isVisible());
+        window.findBuffer(b)->replaceAll("new");
+        preview->accept();
         QCOMPARE(window.findBuffer(a)->text(), QString("a"));
         QCOMPARE(window.findBuffer(b)->text(), QString("new"));
     }

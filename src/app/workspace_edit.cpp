@@ -8,6 +8,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QTreeWidget>
+#include <memory>
 
 namespace cppcode {
 QHash<QString, QString> MainWindow::openTexts() const {
@@ -20,17 +21,17 @@ QHash<QString, QString> MainWindow::openTexts() const {
     return result;
 }
 
-bool MainWindow::applyWorkspaceEdit(const QString& title, const QMap<QString, FileEdit>& changes) {
+void MainWindow::applyWorkspaceEdit(const QString& title, const QMap<QString, FileEdit>& changes) {
     const bool supported = !changes.isEmpty() && changes.size() <= 100;
     if (!supported) {
         tell("一度に変更できるのは 1〜100 ファイルです。");
-        return false;
+        return;
     }
-    QDialog preview(this);
-    preview.setObjectName("editPreview");
-    preview.setWindowTitle(title);
-    preview.resize(690, 470);
-    auto* box = new QVBoxLayout(&preview);
+    auto preview = std::make_unique<QDialog>(this);
+    preview->setObjectName("editPreview");
+    preview->setWindowTitle(title);
+    preview->resize(690, 470);
+    auto* box = new QVBoxLayout(preview.get());
     auto* summary = label({});
     box->addWidget(summary);
     auto* list = new QTreeWidget;
@@ -48,7 +49,7 @@ bool MainWindow::applyWorkspaceEdit(const QString& title, const QMap<QString, Fi
         const bool allowed = normalizedPath(path) == path && (file || insideDirectory(root_, path));
         if (!allowed) {
             tell("ワークスペース外のファイルは変更できません。");
-            return false;
+            return;
         }
         const auto disk = file ? FileResult{} : readFile(path);
         const auto text = file ? file->text() : disk.file.text;
@@ -59,7 +60,7 @@ bool MainWindow::applyWorkspaceEdit(const QString& title, const QMap<QString, Fi
                            validEdits(text, entry.edits);
         if (!valid) {
             tell("ファイルの内容が変わったか、編集範囲またはサイズが不正です。");
-            return false;
+            return;
         }
         auto* group = new QTreeWidgetItem(list, {QDir(root_).relativeFilePath(path)});
         group->setIcon(0, fileIcon(path));
@@ -93,34 +94,51 @@ bool MainWindow::applyWorkspaceEdit(const QString& title, const QMap<QString, Fi
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Cancel);
     auto* apply = buttons->button(QDialogButtonBox::Apply);
     apply->setText("変更を適用");
-    apply->setObjectName("primary");
-    connect(apply, &QPushButton::clicked, &preview, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &preview, &QDialog::reject);
+    apply->setObjectName("editApply");
+    connect(apply, &QPushButton::clicked, preview.get(), &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, preview.get(), &QDialog::reject);
     box->addWidget(buttons);
-    const bool approved = preview.exec() == QDialog::Accepted;
-    if (!approved)
-        return false;
-
-    QList<Buffer*> files;
-    for (int i = 0; i < list->topLevelItemCount(); ++i) {
-        auto* group = list->topLevelItem(i);
-        const bool selected = group->checkState(0) == Qt::Checked;
-        if (!selected)
-            continue;
-        const auto path = group->data(0, Qt::UserRole).toString();
-        auto* view = openFile(path);
-        const bool fresh = view && view->buffer()->path == path &&
-                           textDigest(view->buffer()->text()) == changes.value(path).digest;
-        if (!fresh) {
-            tell("確認中にファイルが更新されたため、すべての変更を中止しました。");
-            return false;
-        }
-        files.append(view->buffer());
-    }
-    // A file can change while the preview is open. Validate every selection before the first edit.
-    for (auto* file : std::as_const(files))
-        file->edit(changes.value(file->path).edits);
-    tell(QString("%1 ファイルを編集しました。保存前に内容を確認できます。").arg(files.size()));
-    return !files.isEmpty();
+    // A nested event loop would stall the next automation request and reenter clangd's reply
+    // handler.
+    auto span = std::make_shared<trace::Span>("workspace.edit", QJsonObject{{"count", count}});
+    connect(preview.get(), &QDialog::finished, this,
+            [this, list, changes, root = root_, span](int result) {
+                const trace::Scope scope(span->context());
+                const bool approved = result == QDialog::Accepted && root == root_;
+                if (!approved) {
+                    span->finish("cancelled");
+                    return;
+                }
+                QList<Buffer*> files;
+                for (int i = 0; i < list->topLevelItemCount(); ++i) {
+                    auto* group = list->topLevelItem(i);
+                    const bool selected = group->checkState(0) == Qt::Checked;
+                    if (!selected)
+                        continue;
+                    const auto path = group->data(0, Qt::UserRole).toString();
+                    auto* view = openFile(path);
+                    const bool fresh =
+                        view && view->buffer()->path == path &&
+                        textDigest(view->buffer()->text()) == changes.value(path).digest;
+                    if (!fresh) {
+                        span->finish("error");
+                        tell("確認中にファイルが更新されたため、すべての変更を中止しました。");
+                        return;
+                    }
+                    files.append(view->buffer());
+                }
+                // A file can change while the preview is open. Validate every selection before the
+                // first edit.
+                for (auto* file : std::as_const(files))
+                    file->edit(changes.value(file->path).edits);
+                tell(QString("%1 ファイルを編集しました。保存前に内容を確認できます。")
+                         .arg(files.size()));
+                const bool changed = !files.isEmpty();
+                span->finish(changed ? "ok" : "cancelled");
+                if (changed)
+                    emit workspaceEditApplied();
+            });
+    preview->setAttribute(Qt::WA_DeleteOnClose);
+    preview.release()->open();
 }
 } // namespace cppcode

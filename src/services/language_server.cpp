@@ -232,6 +232,7 @@ void LanguageServer::sync(const QString& path) {
         return;
     }
     const bool opening = !doc.version;
+    doc.diagnostics = {};
     doc.sent = file->revision();
     doc.version = ++version_;
     const bool outsideRequest = doc.context.traceId.isEmpty();
@@ -288,10 +289,32 @@ void LanguageServer::request(Buffer* file, const QString& method, int offset,
             });
         return;
     }
-    sync(path);
+    const bool workspaceRequest = method == "rename" || method == "codeAction";
+    if (workspaceRequest) {
+        const auto open = documents_.keys();
+        for (const auto& other : open)
+            sync(other);
+    } else
+        sync(path);
     const bool ready = version(path) > 0;
     if (!ready)
         return;
+    const bool actions = method == "codeAction";
+    if (actions) {
+        const auto range = parameters["range"].toObject();
+        const int first = range["start"].toObject()["line"].toInt();
+        const int last = range["end"].toObject()["line"].toInt();
+        QJsonArray relevant;
+        const auto items = documents_.value(path).diagnostics;
+        for (const auto& item : items) {
+            const auto issue = item.toObject()["range"].toObject();
+            const bool selected = issue["start"].toObject()["line"].toInt() <= last &&
+                                  issue["end"].toObject()["line"].toInt() >= first;
+            if (selected)
+                relevant.append(item);
+        }
+        parameters["context"] = QJsonObject{{"diagnostics", relevant}};
+    }
     const bool header = method == "switchSourceHeader";
     if (header)
         parameters = identifier(path);
@@ -344,6 +367,7 @@ void LanguageServer::publish(const QJsonObject& params) {
     trace::event("clangd.diagnostics", {{"documentVersion", version},
                                         {"count", params.value("diagnostics").toArray().size()}});
     documents_[path].parsed = true;
+    documents_[path].diagnostics = params.value("diagnostics").toArray();
     doc.file->setIssues("clangd", lsp::diagnostics(path, params.value("diagnostics").toArray()));
     releaseCompletion(path, version);
 }
