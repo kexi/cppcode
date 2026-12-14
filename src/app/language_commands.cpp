@@ -58,6 +58,11 @@ void MainWindow::setupLanguage() {
             },
             "outline");
     };
+#ifdef Q_OS_MACOS
+    add("completion", "補完候補を表示", "Meta+Space");
+#else
+    add("completion", "補完候補を表示", "Ctrl+Space");
+#endif
     add("definition", "定義へ移動", "F12");
     add("declaration", "宣言へ移動", {});
     add("typeDefinition", "型定義へ移動", {});
@@ -78,6 +83,11 @@ void MainWindow::restartLanguage() {
 
 void MainWindow::languageRequest(const QString& method, CodeEditor* view, int position,
                                  bool automatic) {
+    const bool completion = method == "completion";
+    if (completion) {
+        complete(view, position, automatic);
+        return;
+    }
     const bool active = view && view == editor() && !view->buffer()->path.isEmpty();
     const bool silent = automatic && method != "definition";
     if (!active) {
@@ -85,9 +95,6 @@ void MainWindow::languageRequest(const QString& method, CodeEditor* view, int po
             tell("ファイルを保存してから実行してください。");
         return;
     }
-    const bool complete = method == "completion";
-    if (complete)
-        return;
     QJsonObject params;
     const bool references = method == "references";
     if (references)

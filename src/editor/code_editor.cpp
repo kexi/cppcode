@@ -40,7 +40,8 @@ CodeEditor::CodeEditor(Buffer* buffer, const EditorOptions& options, QWidget* pa
     completionTimer_.setInterval(140);
     completionTimer_.setSingleShot(true);
     connect(&completionTimer_, &QTimer::timeout, this, [this] {
-        const bool eligible = hasFocus() && !composing_ && carets_.isEmpty();
+        const bool eligible =
+            hasFocus() && !composing_ && carets_.isEmpty() && snippetStops_.isEmpty();
         if (eligible)
             emit assistRequested("completion", textCursor().position());
     });
@@ -295,6 +296,7 @@ void CodeEditor::unfoldAll() {
 }
 
 void CodeEditor::mousePressEvent(QMouseEvent* event) {
+    snippetStops_.clear();
     const bool left = event->button() == Qt::LeftButton;
     const bool multi = left && event->modifiers().testFlag(Qt::AltModifier);
     const bool definition = left && event->modifiers().testFlag(Qt::ControlModifier);

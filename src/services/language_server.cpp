@@ -284,12 +284,36 @@ void LanguageServer::request(Buffer* file, const QString& method, int offset,
     const bool atCursor = offset >= 0;
     if (atCursor)
         parameters.insert("position", lsp::position(file->document, offset));
-    call("textDocument/" + method, parameters,
-         [current, reply](const QJsonValue& data, const QString& error) {
-             const bool live = current();
-             if (live)
-                 reply(data, error);
-         });
+    const auto send = [this, method, parameters, current, reply] {
+        const bool live = current();
+        if (!live)
+            return;
+        call("textDocument/" + method, parameters,
+             [current, reply](const QJsonValue& data, const QString& error) {
+                 const bool valid = current();
+                 if (valid)
+                     reply(data, error);
+             });
+    };
+    auto& document = documents_[path];
+    // Before the first parse clangd can give a lexical fallback without header members.
+    const bool first = method == "completion" && !document.parsed;
+    if (!first) {
+        send();
+        return;
+    }
+    document.firstCompletion = send;
+    QTimer::singleShot(
+        1500, this, [this, path, version = document.version] { releaseCompletion(path, version); });
+}
+
+void LanguageServer::releaseCompletion(const QString& path, int version) {
+    const auto it = documents_.find(path);
+    const bool pending = it != documents_.end() && it->version == version && it->firstCompletion;
+    if (!pending)
+        return;
+    auto send = std::exchange(it->firstCompletion, {});
+    send();
 }
 
 void LanguageServer::publish(const QJsonObject& params) {
@@ -297,9 +321,11 @@ void LanguageServer::publish(const QJsonObject& params) {
     const auto doc = documents_.value(path);
     const auto version = params.value("version").toInt(doc.version);
     const bool current = doc.file && version == doc.version && doc.file->revision() == doc.sent;
-    if (current)
-        doc.file->setIssues("clangd",
-                            lsp::diagnostics(path, params.value("diagnostics").toArray()));
+    if (!current)
+        return;
+    documents_[path].parsed = true;
+    doc.file->setIssues("clangd", lsp::diagnostics(path, params.value("diagnostics").toArray()));
+    releaseCompletion(path, version);
 }
 
 void LanguageServer::receive(const QJsonObject& message) {

@@ -28,6 +28,7 @@ class QVBoxLayout;
 
 namespace cppcode {
 class FindBar;
+class Suggestions;
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 public:
@@ -90,6 +91,7 @@ private:
     void setupSearch();
     void setupLanguage();
     void restartLanguage();
+    void complete(CodeEditor* view, int position, bool automatic);
     void languageRequest(const QString& method, CodeEditor* view, int position, bool automatic);
     void showLocations(const QString& method, const QJsonValue& result, const QString& path);
     void setupExtensions();
@@ -155,6 +157,8 @@ private:
     QSettings settings_;
     ClangTools clang_;
     LanguageServer clangd_;
+    QPointer<Suggestions> suggestions_;
+    quint64 completionGeneration_ = 0;
     Extensions extensions_;
     FindBar* findBar_{};
     QTreeWidget* extensionList_{};
