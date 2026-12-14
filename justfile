@@ -16,6 +16,10 @@ build-app: configure-build
 test-app: build-app
     ctest --test-dir build --output-on-failure
 
+# GPU が認識できない場合も失敗として Metal 4 の描画結果を比較する
+test-metal: build-app
+    CPPCODE_REQUIRE_METAL=1 ctest --test-dir build -R '^canvas_test$' --verbose
+
 # フォーマッターを全言語に適用する
 format-code:
     nix fmt
