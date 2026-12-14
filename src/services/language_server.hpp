@@ -33,6 +33,11 @@ public:
         return initialized_;
     }
     int version(const QString& path) const;
+    bool busy() const {
+        return (channel_ && !initialized_) || debounce_.isActive() || !requests_.isEmpty() ||
+               std::any_of(documents_.cbegin(), documents_.cend(),
+                           [](const auto& doc) { return bool(doc.firstCompletion); });
+    }
 
 signals:
     void started();

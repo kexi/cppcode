@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kexi.dev/cppcode/schemas/request.schema.json",
+  "title": "CppCode 自動操作リクエスト v1",
+  "type": "object",
+  "required": ["method"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$"},
+    "traceId": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "method": {"type": "string", "minLength": 1, "maxLength": 256},
+    "params": {"type": "object"}
+  },
+  "oneOf": [
+    {"properties": {"method": {"enum": ["state", "commands", "save", "quit"]}, "params": {"$ref": "#/$defs/none"}}},
+    {"properties": {"method": {"enum": ["new"]}, "params": {"$ref": "#/$defs/new"}}},
+    {"properties": {"method": {"enum": ["open"]}, "params": {"$ref": "#/$defs/open"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["workspace"]}, "params": {"$ref": "#/$defs/workspace"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["insert"]}, "params": {"$ref": "#/$defs/insert"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["setText"]}, "params": {"$ref": "#/$defs/setText"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["select"]}, "params": {"$ref": "#/$defs/select"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["cursor"]}, "params": {"$ref": "#/$defs/cursor"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["key"]}, "params": {"$ref": "#/$defs/key"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["click"]}, "params": {"$ref": "#/$defs/click"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["widget", "focus"]}, "params": {"$ref": "#/$defs/widget"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["command"]}, "params": {"$ref": "#/$defs/command"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["screenshot"]}, "params": {"$ref": "#/$defs/screenshot"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["assert"]}, "params": {"$ref": "#/$defs/assert"}}, "required": ["params"]},
+    {"properties": {"method": {"enum": ["wait"]}, "params": {"$ref": "#/$defs/wait"}}, "required": ["params"]}
+  ],
+  "$defs": {
+    "none": {"type": "object", "properties": {}, "additionalProperties": false},
+    "new": {"type": "object", "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 4096}}, "additionalProperties": false},
+    "open": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "maxLength": 4096},
+        "line": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "column": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "length": {"type": "integer", "minimum": 0, "maximum": 33554432}
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 4096}},
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "insert": {
+      "type": "object",
+      "properties": {"text": {"type": "string"}, "target": {"type": "string", "minLength": 1, "maxLength": 256}},
+      "required": ["text"],
+      "additionalProperties": false
+    },
+    "setText": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"], "additionalProperties": false},
+    "select": {
+      "type": "object",
+      "properties": {"start": {"type": "integer", "minimum": 0, "maximum": 33554432}, "length": {"type": "integer", "minimum": 0, "maximum": 33554432}},
+      "required": ["start"],
+      "additionalProperties": false
+    },
+    "cursor": {
+      "type": "object",
+      "properties": {
+        "line": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "column": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "length": {"type": "integer", "minimum": 0, "maximum": 33554432}
+      },
+      "required": ["line"],
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "object",
+      "properties": {"key": {"type": "string", "minLength": 1, "maxLength": 256}, "target": {"type": "string", "minLength": 1, "maxLength": 256}},
+      "required": ["key"],
+      "additionalProperties": false
+    },
+    "click": {
+      "type": "object",
+      "properties": {"target": {"type": "string", "minLength": 1, "maxLength": 256}, "row": {"type": "integer", "minimum": 0, "maximum": 33554432}},
+      "required": ["target"],
+      "additionalProperties": false
+    },
+    "widget": {
+      "type": "object",
+      "properties": {"target": {"type": "string", "minLength": 1, "maxLength": 256}},
+      "required": ["target"],
+      "additionalProperties": false
+    },
+    "command": {
+      "type": "object",
+      "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 256}},
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "screenshot": {
+      "type": "object",
+      "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 4096}},
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "assert": {
+      "type": "object",
+      "properties": {
+        "contains": {"type": "string"},
+        "text": {"type": "string"},
+        "selection": {"type": "string"},
+        "file": {"type": "string", "minLength": 1, "maxLength": 4096},
+        "line": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "column": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "modified": {"type": "boolean"},
+        "diagnostic": {"type": "string"},
+        "diagnostics": {"type": "integer", "minimum": 0, "maximum": 33554432},
+        "suggestion": {"type": "string"},
+        "visible": {"type": "string", "minLength": 1, "maxLength": 256},
+        "hidden": {"type": "string", "minLength": 1, "maxLength": 256},
+        "focused": {"type": "string", "minLength": 1, "maxLength": 256},
+        "busy": {"type": "boolean"},
+        "outputContains": {"type": "string"}
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "wait": {
+      "type": "object",
+      "properties": {
+        "contains": {"type": "string"},
+        "text": {"type": "string"},
+        "selection": {"type": "string"},
+        "file": {"type": "string", "minLength": 1, "maxLength": 4096},
+        "line": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "column": {"type": "integer", "minimum": 1, "maximum": 33554432},
+        "modified": {"type": "boolean"},
+        "diagnostic": {"type": "string"},
+        "diagnostics": {"type": "integer", "minimum": 0, "maximum": 33554432},
+        "suggestion": {"type": "string"},
+        "visible": {"type": "string", "minLength": 1, "maxLength": 256},
+        "hidden": {"type": "string", "minLength": 1, "maxLength": 256},
+        "focused": {"type": "string", "minLength": 1, "maxLength": 256},
+        "busy": {"type": "boolean"},
+        "outputContains": {"type": "string"},
+        "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 60000}
+      },
+      "minProperties": 1,
+      "additionalProperties": false,
+      "not": {"propertyNames": {"const": "timeoutMs"}}
+    }
+  }
+}

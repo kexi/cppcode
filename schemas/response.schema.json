@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kexi.dev/cppcode/schemas/response.schema.json",
+  "title": "CppCode 自動操作レスポンス v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "method", "ok", "traceId"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,63}$"},
+    "method": {
+      "enum": [
+        "invalid",
+        "state",
+        "commands",
+        "save",
+        "quit",
+        "new",
+        "open",
+        "workspace",
+        "insert",
+        "setText",
+        "select",
+        "cursor",
+        "key",
+        "click",
+        "widget",
+        "focus",
+        "command",
+        "screenshot",
+        "assert",
+        "wait"
+      ]
+    },
+    "traceId": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "ok": {"type": "boolean"},
+    "result": {"type": "object"},
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "invalid_json",
+            "invalid_request",
+            "unknown_method",
+            "invalid_params",
+            "no_editor",
+            "not_found",
+            "invalid_range",
+            "blocked",
+            "io_error",
+            "timeout",
+            "assertion_failed",
+            "too_large"
+          ]
+        },
+        "message": {"type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["code", "message"]
+    }
+  },
+  "if": {"properties": {"ok": {"const": true}}},
+  "then": {
+    "required": ["result"],
+    "properties": {"error": false},
+    "oneOf": [
+      {"properties": {"method": {"enum": ["state"]}, "result": {"$ref": "#/$defs/state"}}},
+      {"properties": {"method": {"enum": ["widget"]}, "result": {"$ref": "#/$defs/widget"}}},
+      {"properties": {"method": {"enum": ["commands"]}, "result": {"$ref": "#/$defs/commands"}}},
+      {
+        "properties": {
+          "method": {
+            "enum": ["save", "quit", "new", "open", "workspace", "insert", "setText", "select", "cursor", "key", "click", "focus", "command", "assert", "wait"]
+          },
+          "result": {"$ref": "#/$defs/ack"}
+        }
+      },
+      {"properties": {"method": {"enum": ["screenshot"]}, "result": {"$ref": "#/$defs/screenshot"}}}
+    ]
+  },
+  "else": {"required": ["error"], "properties": {"result": false}},
+  "$defs": {
+    "state": {
+      "type": "object",
+      "properties": {
+        "root": {"type": "string"},
+        "file": {"type": "string"},
+        "text": {"type": "string"},
+        "language": {"type": "string"},
+        "renderer": {"type": "string"},
+        "selection": {"type": "string"},
+        "offset": {"type": "integer", "minimum": 0},
+        "line": {"type": "integer", "minimum": 0},
+        "column": {"type": "integer", "minimum": 0},
+        "revision": {"type": "integer", "minimum": 0},
+        "modified": {"type": "boolean"},
+        "editors": {"type": "integer", "minimum": 0},
+        "indexed": {"type": "integer", "minimum": 0},
+        "busy": {"type": "boolean"},
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "line": {"type": "integer", "minimum": 0},
+              "column": {"type": "integer", "minimum": 0},
+              "message": {"type": "string"},
+              "severity": {"enum": ["error", "warning", "info"]},
+              "source": {"type": "string"}
+            },
+            "additionalProperties": false,
+            "required": ["line", "column", "message", "severity", "source"]
+          }
+        },
+        "suggestions": {"type": "array", "items": {"type": "string"}},
+        "visible": {"type": "array", "items": {"type": "string"}},
+        "focused": {"type": "string"}
+      },
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "file",
+        "text",
+        "language",
+        "renderer",
+        "selection",
+        "offset",
+        "line",
+        "column",
+        "revision",
+        "modified",
+        "editors",
+        "indexed",
+        "busy",
+        "diagnostics",
+        "suggestions",
+        "visible",
+        "focused"
+      ]
+    },
+    "widget": {
+      "type": "object",
+      "properties": {
+        "target": {"type": "string"},
+        "type": {"type": "string"},
+        "enabled": {"type": "boolean"},
+        "visible": {"type": "boolean"},
+        "focused": {"type": "boolean"},
+        "text": {"type": "string"},
+        "rows": {"type": "array", "items": {"type": "string"}},
+        "checked": {"type": "boolean"}
+      },
+      "additionalProperties": false,
+      "required": ["target", "type", "enabled", "visible", "focused"]
+    },
+    "commands": {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "key": {"type": "string"}, "enabled": {"type": "boolean"}},
+            "additionalProperties": false,
+            "required": ["id", "title", "key", "enabled"]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["commands"]
+    },
+    "ack": {"type": "object", "properties": {}, "additionalProperties": false},
+    "screenshot": {
+      "type": "object",
+      "properties": {"path": {"type": "string"}, "width": {"type": "integer", "minimum": 0}, "height": {"type": "integer", "minimum": 0}},
+      "additionalProperties": false,
+      "required": ["path", "width", "height"]
+    }
+  }
+}

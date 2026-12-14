@@ -1,0 +1,8 @@
+{"method":"new"}
+{"method":"insert","params":{"text":"int answer=42;"}}
+{"id":"format","method":"command","params":{"id":"format"}}
+{"method":"wait","params":{"contains":"answer = 42","busy":false,"timeoutMs":10000}}
+{"method":"cursor","params":{"line":1,"column":5,"length":6}}
+{"method":"assert","params":{"selection":"answer","modified":true}}
+{"method":"command","params":{"id":"split"}}
+{"method":"state"}
