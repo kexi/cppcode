@@ -16,6 +16,9 @@ QJsonObject run(const QJsonObject& request) {
     const auto from = range.value("start").toInt();
     const auto to = range.value("end").toInt();
     QJsonObject reply{{"apiVersion", 1}, {"requestId", request.value("requestId")}};
+    const bool correlated = request.value("traceId").isString();
+    if (correlated)
+        reply.insert("traceId", request.value("traceId"));
     const bool checking = request.value("event").toString() == "didSave";
     const bool trim = id == "trim";
     if (checking || trim) {

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kexi.dev/cppcode/schemas/extension.schema.json",
+  "title": "CppCode 拡張マニフェスト v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "id", "name", "version"],
+  "properties": {
+    "$schema": {"type": "string", "format": "uri-reference"},
+    "apiVersion": {"const": 1},
+    "id": {"type": "string", "maxLength": 96, "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$", "not": {"pattern": "\\.\\."}},
+    "name": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "version": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "executable": {"type": "string", "maxLength": 96, "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$", "not": {"pattern": "\\.\\."}},
+    "events": {"type": "array", "items": {"const": "didSave"}, "maxItems": 1, "uniqueItems": true},
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": {"type": "string", "maxLength": 96, "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$", "not": {"pattern": "\\.\\."}},
+          "title": {"type": "string", "minLength": 1},
+          "language": {"type": "string"},
+          "shortcut": {"type": "string"}
+        }
+      },
+      "maxItems": 128
+    },
+    "snippets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "body"],
+        "properties": {
+          "id": {"type": "string", "maxLength": 96, "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$", "not": {"pattern": "\\.\\."}},
+          "title": {"type": "string", "minLength": 1},
+          "language": {"type": "string"},
+          "shortcut": {"type": "string"},
+          "prefix": {"type": "string"},
+          "body": {"type": "string", "minLength": 1}
+        }
+      },
+      "maxItems": 128
+    }
+  },
+  "anyOf": [
+    {"required": ["commands"], "properties": {"commands": {"minItems": 1}}},
+    {"required": ["events"], "properties": {"events": {"minItems": 1}}},
+    {"required": ["snippets"], "properties": {"snippets": {"minItems": 1}}}
+  ],
+  "if": {
+    "anyOf": [
+      {"required": ["commands"], "properties": {"commands": {"minItems": 1}}},
+      {"required": ["events"], "properties": {"events": {"minItems": 1}}}
+    ]
+  },
+  "then": {"required": ["executable"]}
+}

@@ -1,4 +1,5 @@
 #include "editor/code_editor.hpp"
+#include "schema_check.hpp"
 #include "services/extensions.hpp"
 
 #include <QApplication>
@@ -9,6 +10,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUuid>
 
 using namespace cppcode;
 namespace {
@@ -29,6 +31,53 @@ private slots:
     }
     void init() {
         QSettings().clear();
+    }
+
+    void validatesBundledManifestAndRealPluginMessages() {
+        Extensions host;
+        host.discover(bundled, {});
+        QCOMPARE(host.installed().size(), 1);
+        const auto& ext = host.installed().first();
+        QFile file(QDir(ext.directory).filePath("plugin.json"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto manifest = QJsonDocument::fromJson(file.readAll()).object();
+        const auto schema = QDir(ext.directory).filePath(manifest.value("$schema").toString());
+        QVERIFY(QFileInfo::exists(schema));
+        const auto manifestError = test::validateSchema("extension", {manifest});
+        QVERIFY2(manifestError.isEmpty(), qPrintable(manifestError));
+        Buffer editor("scratch.cpp");
+        editor.load("", TextFile{"hello 🌕  \n"});
+        QList<QJsonObject> requests;
+        QList<QJsonObject> responses;
+        for (const auto& command : QStringList{"upper", "trim", ""}) {
+            const ExtensionRequest envelope{QUuid::createUuid().toString(QUuid::WithoutBraces),
+                                            trace::root().traceId,
+                                            temp_.path(),
+                                            command,
+                                            0,
+                                            command.isEmpty() ? 0 : 5};
+            const auto record = envelope.encode(editor);
+            requests << record;
+            QProcess child;
+            child.start(ext.program, QStringList{});
+            QVERIFY(child.waitForStarted());
+            child.write(QJsonDocument(record).toJson(QJsonDocument::Compact));
+            child.closeWriteChannel();
+            QVERIFY(child.waitForFinished(8000));
+            QCOMPARE(child.exitCode(), 0);
+            auto response = QJsonDocument::fromJson(child.readAllStandardOutput()).object();
+            responses << response;
+            QVERIFY(envelope.accepts(response));
+            QCOMPARE(response.value("traceId").toString(), envelope.traceId);
+            response.remove("traceId");
+            QVERIFY(envelope.accepts(response));
+            response.insert("traceId", trace::root().traceId);
+            QVERIFY(!envelope.accepts(response));
+        }
+        const auto requestError = test::validateSchema("extension-request", requests);
+        QVERIFY2(requestError.isEmpty(), qPrintable(requestError));
+        const auto responseError = test::validateSchema("extension-response", responses);
+        QVERIFY2(responseError.isEmpty(), qPrintable(responseError));
     }
 
     void runsExternalCommandAndUndoesOnlyItsEdits() {

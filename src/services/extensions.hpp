@@ -8,6 +8,18 @@ namespace cppcode {
 class Buffer;
 class CodeEditor;
 
+struct ExtensionRequest {
+    QString requestId;
+    QString traceId;
+    QString workspace;
+    QString command;
+    int start = 0;
+    int end = 0;
+
+    QJsonObject encode(const Buffer& file) const;
+    bool accepts(const QJsonObject& response) const;
+};
+
 struct Contribution {
     QString id;
     QString title;

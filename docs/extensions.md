@@ -4,6 +4,20 @@
 
 **実行ファイルはユーザーと同じ権限で動作します。** プロセスはエディタ本体と別ですが、OS レベルのサンドボックスには入りません。信頼できる拡張だけを有効にしてください。外部拡張はマニフェストまたは実行ファイルの内容が変わると、再読み込みと有効化が必要です。読み込むライブラリやスクリプトが参照するほかのファイルは照合対象外です。`--disable-extensions` を指定すると同梱拡張も含めて起動時に無効化します。
 
+## JSON Schema とログ
+
+アプリの `--schema` で開発中のバージョンと同じ定義を取り出せます。
+
+| 引数 | 検証対象 |
+| --- | --- |
+| `extension` | [マニフェスト](../schemas/extension.schema.json) |
+| `extension-request` | [ホストから拡張に渡すオブジェクト](../schemas/extension-request.schema.json) |
+| `extension-response` | [拡張が返すオブジェクト](../schemas/extension-response.schema.json) |
+
+例として、開発環境で `check-jsonschema --schemafile schemas/extension.schema.json plugins/text-tools/plugin.json` を実行できます。実行ファイルの存在や権限、コマンド ID の一意性、文書の長さと範囲の関係はホストで検査します。
+
+ホストは操作の `traceId` を渡します。この ID とプロセス呼び出し単位の `requestId` を使うと、[自動操作](automation.md)から拡張の応答までを追跡できます。ホストのログでは `event` が `extension.request` の開始行の `attributes.extensionRequestId` が拡張の `requestId` に対応します。本文と編集結果はログに含めません。
+
 ## コードを実行しない拡張
 
 次の内容を `plugin.json` に保存して登録できます。コマンドパレットで「ヘッダーガード」を選ぶと、C++ のエディタに挿入されます。
@@ -48,6 +62,7 @@
 {
   "apiVersion": 1,
   "requestId": "b48c73a9-4c77-4231-b44f-e6deb42c918d",
+  "traceId": "47ee50fac9fe49dfad0b3aa4c93caf63",
   "event": "command",
   "command": "upper",
   "workspace": "/project",
@@ -69,12 +84,13 @@
 {
   "apiVersion": 1,
   "requestId": "b48c73a9-4c77-4231-b44f-e6deb42c918d",
+  "traceId": "47ee50fac9fe49dfad0b3aa4c93caf63",
   "edits": [{ "start": 4, "end": 8, "text": "CODE" }],
   "message": "変換しました。"
 }
 ```
 
-- `requestId` をそのまま返します。`message`、`edits`、`diagnostics` は任意です。
+- `requestId` をそのまま返します。`traceId` も受け取った値を返せます。従来の拡張機能との互換性のため、省略を認めています。異なる ID を返すと応答は破棄されます。`message`、`edits`、`diagnostics` は任意です。
 - 編集は元の本文を基準に指定します。無効な範囲、重複、UTF-16 のサロゲートペアの分断、文書の更新があると適用しません。変更はまとめて 1 回の Undo で元に戻せます。`didSave` は編集できません。
 - 診断は `{"line":1,"column":5,"length":4,"severity":"warning","message":"説明"}` の配列です。行と列は **1 始まり**、列と長さは UTF-16 コード単位です。`severity` は `error`、`warning`、`info` を使います。`[]` でその拡張の診断を消します。
 - 制限は 1 回 8 秒、並列 8 プロセス、本文 4,194,304 UTF-16 コード単位、標準出力と標準エラーの合計 8 MiB、編集と診断はそれぞれ 4,000 件です。シェルを経由せず拡張のディレクトリを作業ディレクトリとして起動します。

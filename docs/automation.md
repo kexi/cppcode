@@ -16,7 +16,7 @@ nix run . -- --headless --script examples/automation/smoke.jsonl
 | `--automation` | ウィンドウを表示して標準入力を読む |
 | `--script FILE` | ファイルの行を順に実行し最初の失敗で停止。画面を消すには `--headless` も付ける |
 | `--log-file FILE` | 標準エラーの代わりに JSON Lines を追記 |
-| `--schema KIND` | 組み込んだ JSON Schema を出力し終了。`request`、`response`、`log` に対応 |
+| `--schema KIND` | 組み込んだ JSON Schema を出力し終了。`request`、`response`、`log` と[拡張用の 3 種類](extensions.md) に対応 |
 
 テスト専用の一時設定を使い、前回のセッションを復元しません。保存していない変更は終了時に破棄します。**ファイル保存、スクリーンショット、拡張や外部ツールの実行は実際の操作です**。信頼できるスクリプトを作業用フォルダーで実行してください。必要に応じて `--disable-extensions` と `--disable-clangd` を指定できます。
 

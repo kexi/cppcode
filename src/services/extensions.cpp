@@ -248,6 +248,28 @@ void Extensions::saved(Buffer* file, const QString& workspace) {
     }
 }
 
+QJsonObject ExtensionRequest::encode(const Buffer& file) const {
+    return {{"apiVersion", 1},
+            {"requestId", requestId},
+            {"traceId", traceId},
+            {"workspace", workspace},
+            {"command", command},
+            {"event", command.isEmpty() ? "didSave" : "command"},
+            {"document", QJsonObject{{"path", file.path},
+                                     {"language", languageId(file.name())},
+                                     {"text", file.text()},
+                                     {"revision", file.revision()}}},
+            {"selection", QJsonObject{{"start", start}, {"end", end}}}};
+}
+
+bool ExtensionRequest::accepts(const QJsonObject& response) const {
+    // Version 1 extensions released before trace correlation only echo the request ID.
+    const auto trace = response.value("traceId");
+    return response.value("apiVersion").toInt() == 1 &&
+           response.value("requestId").toString() == requestId &&
+           (trace.isUndefined() || (trace.isString() && trace.toString() == traceId));
+}
+
 void Extensions::start(const Extension& ext, const QString& command, Buffer* file, int from, int to,
                        const QString& workspace, bool onSave) {
     jobs_.removeIf([](const auto& job) { return job.isNull(); });
@@ -264,44 +286,42 @@ void Extensions::start(const Extension& ext, const QString& command, Buffer* fil
         emit failure(ext.name + " が変更されました。拡張機能を再読み込みしてください。");
         return;
     }
-    const auto text = file->text();
-    const bool large = text.size() > 4 * 1024 * 1024;
+    const bool large = file->document.characterCount() - 1 > 4 * 1024 * 1024;
     if (large) {
         emit failure("拡張機能に渡せるテキストは UTF-16 で 4M コード単位までです。");
         return;
     }
     const auto requestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    auto span = std::make_shared<trace::Span>(
+        "extension.request", QJsonObject{{"extensionId", ext.id},
+                                         {"extensionRequestId", requestId},
+                                         {"kind", onSave ? "didSave" : "command"}});
+    const trace::Scope scope(span->context());
     const auto revision = file->revision();
     const auto path = file->path;
-    const QJsonObject request{{"apiVersion", 1},
-                              {"requestId", requestId},
-                              {"workspace", workspace},
-                              {"command", command},
-                              {"event", onSave ? "didSave" : "command"},
-                              {"document", QJsonObject{{"path", path},
-                                                       {"language", languageId(file->name())},
-                                                       {"text", text},
-                                                       {"revision", revision}}},
-                              {"selection", QJsonObject{{"start", from}, {"end", to}}}};
+    const ExtensionRequest envelope{requestId, span->context().traceId, workspace, command, from,
+                                    to};
+    const auto request = envelope.encode(*file);
     const Command task{ext.program,   {},
                        ext.directory, QJsonDocument(request).toJson(QJsonDocument::Compact),
                        8000,          8 * 1024 * 1024};
     auto* job =
         Job::run(this, task,
-                 [this, doc = QPointer(file), requestId, revision, path, onSave, id = ext.id,
+                 [this, doc = QPointer(file), envelope, span, revision, path, onSave, id = ext.id,
                   generation = generation_](const RunResult& result) {
                      const bool cancelled = generation != generation_ || !doc;
                      if (cancelled)
                          return;
                      const bool stale = doc->revision() != revision || doc->path != path;
                      if (stale) {
+                         span->finish("stale");
                          emit message("実行中に内容が変わったため拡張機能の結果を破棄しました。");
                          return;
                      }
                      const auto response = QJsonDocument::fromJson(result.out).object();
-                     const bool valid = result.ok() && response.value("apiVersion").toInt() == 1 &&
-                                        response.value("requestId").toString() == requestId;
+                     const bool valid = result.ok() && envelope.accepts(response);
                      if (!valid) {
+                         span->finish("error", {{"reason", result.ok() ? "response" : "process"}});
                          emit failure(id + "   " +
                                       (result.ok() ? QString("応答が不正です。")
                                                    : result.message().left(2048)));
@@ -310,6 +330,7 @@ void Extensions::start(const Extension& ext, const QString& command, Buffer* fil
                      const auto problem = apply(doc, response, id, !onSave);
                      const bool rejected = !problem.isEmpty();
                      if (rejected) {
+                         span->finish("error", {{"reason", "edits"}});
                          emit failure(id + "   " + problem);
                          return;
                      }
@@ -317,6 +338,7 @@ void Extensions::start(const Extension& ext, const QString& command, Buffer* fil
                      const bool show = !notice.isEmpty();
                      if (show)
                          emit message(notice.left(500));
+                     span->finish();
                      emit completed(id);
                  });
     jobs_.append(job);

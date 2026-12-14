@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kexi.dev/cppcode/schemas/extension-response.schema.json",
+  "title": "CppCode 拡張レスポンス v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "requestId"],
+  "properties": {
+    "apiVersion": {"const": 1},
+    "requestId": {"type": "string", "format": "uuid"},
+    "traceId": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "edits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["start", "end", "text"],
+        "properties": {"start": {"type": "integer", "minimum": 0}, "end": {"type": "integer", "minimum": 0}, "text": {"type": "string"}}
+      },
+      "maxItems": 4000
+    },
+    "message": {"type": "string"},
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["line", "column", "message"],
+        "properties": {
+          "line": {"type": "integer", "minimum": 1},
+          "column": {"type": "integer", "minimum": 1},
+          "length": {"type": "integer", "minimum": 1},
+          "message": {"type": "string", "minLength": 1},
+          "severity": {"enum": ["error", "warning", "info"]}
+        }
+      },
+      "maxItems": 4000
+    }
+  }
+}

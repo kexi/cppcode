@@ -66,6 +66,9 @@ qt_add_resources(cppcode "schemas" PREFIX "/" FILES
     schemas/log.schema.json
     schemas/request.schema.json
     schemas/response.schema.json
+    schemas/extension.schema.json
+    schemas/extension-request.schema.json
+    schemas/extension-response.schema.json
 )
 if(APPLE)
     set(extension_root "${CMAKE_BINARY_DIR}/cppcode.app/Contents/PlugIns/CppCode")
@@ -76,10 +79,12 @@ endif()
 add_executable(text-tools plugins/text-tools/main.cpp)
 target_link_libraries(text-tools PRIVATE Qt6::Core)
 set_target_properties(text-tools PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${extension_root}/text-tools")
+configure_file(schemas/extension.schema.json "${extension_root}/../schemas/extension.schema.json" COPYONLY)
 configure_file(plugins/text-tools/plugin.json "${extension_root}/text-tools/plugin.json" COPYONLY)
 add_dependencies(cppcode text-tools)
 if(NOT APPLE)
     install(TARGETS text-tools RUNTIME DESTINATION libexec/cppcode/extensions/text-tools)
+    install(FILES schemas/extension.schema.json DESTINATION libexec/cppcode/schemas)
     install(FILES plugins/text-tools/plugin.json DESTINATION libexec/cppcode/extensions/text-tools)
 endif()
 set_target_properties(cppcode PROPERTIES
@@ -137,5 +142,7 @@ if(BUILD_TESTING)
         target_link_libraries(accessibility_test PRIVATE Qt6::Widgets Qt6::Test "-framework AppKit")
     endif()
     add_dependencies(extension_test text-tools)
-    target_compile_definitions(extension_test PRIVATE CPPCODE_TEST_EXTENSIONS="${extension_root}")
+    target_compile_definitions(extension_test PRIVATE
+        CPPCODE_TEST_EXTENSIONS="${extension_root}"
+        CPPCODE_SCHEMA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/schemas")
 endif()
