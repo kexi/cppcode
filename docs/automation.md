@@ -86,6 +86,27 @@ nix run . -- --headless --script examples/automation/run-project.jsonl examples/
 
 [このシナリオ](../examples/automation/run-project.jsonl) は `cmakeTest` コマンドでサンプルを構成してビルドし、CTest の成功を確認してから `run` で実行します。`busy` はビルド中も真です。プログラムの終了は `terminalRunning` を使って別途確認します。生成物はサンプル内の `build/` に残ります。
 
+## ブレークポイントで停止する
+
+`state.breakpoints` はアクティブなファイルの行番号、`state.debugState` は `idle`、`starting`、`running`、`paused`、`stopping` のいずれかです。ビルド開始からデバッグ起動までの間は `busy` も参照してください。`debugVariable` は変数一覧に読み込んだ文字列の部分一致です。
+
+次の操作例は 4 行目で `answer` がスコープに入っている C++ ファイルを開いた状態で使います。
+
+```jsonl
+{"method":"cursor","params":{"line":4,"column":1}}
+{"method":"command","params":{"id":"breakpoint"}}
+{"method":"command","params":{"id":"debug"}}
+{"method":"wait","params":{"debugState":"paused","line":4,"debugVariable":"answer","timeoutMs":30000}}
+{"method":"widget","params":{"target":"debugStack"}}
+{"method":"command","params":{"id":"stepOver"}}
+{"method":"wait","params":{"debugState":"paused","line":5}}
+{"method":"command","params":{"id":"debug"}}
+{"method":"wait","params":{"debugState":"idle"}}
+{"method":"widget","params":{"target":"debugConsole"}}
+```
+
+`debug` は一時停止中なら続行します。`debugPause`、`debugStop`、`stepIn`、`stepOut` も使えます。
+
 ## 統合ターミナルを操作する
 
 `terminalNew` は実際にユーザーのシェルを開きます。テスト用のディレクトリで実行し、信頼する入力だけを渡してください。`terminalContains` は選択した端末の履歴と画面内で部分一致を調べ、`terminalRunning` は実行中かどうかを検証します。対話中のシェルは `busy` に含めません。

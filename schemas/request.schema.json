@@ -118,6 +118,8 @@
         "hidden": {"type": "string", "minLength": 1, "maxLength": 256},
         "focused": {"type": "string", "minLength": 1, "maxLength": 256},
         "busy": {"type": "boolean"},
+        "debugState": {"type": "string", "pattern": "^(idle|starting|running|paused|stopping)$"},
+        "debugVariable": {"type": "string", "minLength": 1},
         "terminalRunning": {"type": "boolean"},
         "terminalContains": {"type": "string"},
         "outputContains": {"type": "string"}
@@ -142,6 +144,8 @@
         "hidden": {"type": "string", "minLength": 1, "maxLength": 256},
         "focused": {"type": "string", "minLength": 1, "maxLength": 256},
         "busy": {"type": "boolean"},
+        "debugState": {"type": "string", "pattern": "^(idle|starting|running|paused|stopping)$"},
+        "debugVariable": {"type": "string", "minLength": 1},
         "terminalRunning": {"type": "boolean"},
         "terminalContains": {"type": "string"},
         "outputContains": {"type": "string"},

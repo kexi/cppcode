@@ -3,6 +3,7 @@
 #include "editor/code_editor.hpp"
 #include "services/build.hpp"
 #include "services/clang_tools.hpp"
+#include "services/debugger.hpp"
 #include "services/extensions.hpp"
 #include "services/git.hpp"
 #include "services/language_server.hpp"
@@ -55,6 +56,9 @@ public:
         return files_;
     }
     void runCommand(const QString& id);
+    QString debugState() const {
+        return debugger_.stateName();
+    }
     bool toolsBusy() const {
         return indexing_ || build_.busy() || git_.busy() || clang_.busy() || clangd_.busy() ||
                extensions_.findChild<Job*>();
@@ -100,6 +104,9 @@ private:
     void setupGit();
     void setupTerminal();
     void setupBuild();
+    void setupDebug();
+    void launchDebug(const QString& program, const QString& directory);
+    Debugger::Breakpoints breakpoints() const;
     Build::Task defaultTask() const;
     void startBuild(Build::Task task, bool debug = false);
     void chooseTarget(bool execute, bool debug);
@@ -179,6 +186,7 @@ private:
     Extensions extensions_;
     GitRepository git_;
     Build build_;
+    Debugger debugger_;
     QHash<QString, QVector<Diagnostic>> buildIssues_;
     bool hasBuildIssues_ = false;
     QString target_;
