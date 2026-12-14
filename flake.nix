@@ -50,7 +50,10 @@
               cmake
               ninja
             ]
-            ++ lib.optionals stdenv.hostPlatform.isLinux [ stdenv.cc ];
+            ++ lib.optionals stdenv.hostPlatform.isLinux [
+              stdenv.cc
+              llvmPackages.lldb
+            ];
           linuxFonts = pkgs.makeFontsConf {
             fontDirectories = [
               pkgs.dejavu_fonts

@@ -26,6 +26,7 @@ public:
     void send(const QJsonObject& message);
     bool running() const;
     void stop();
+    void stopAndWait();
 signals:
     void received(const QJsonObject& message);
     void log(const QString& text);
