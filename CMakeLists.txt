@@ -20,6 +20,13 @@ add_library(workbench STATIC
     src/core/protocol.cpp
     src/platform/canvas.cpp
     src/app/theme.cpp
+    src/app/main_window.cpp
+    src/app/layout.cpp
+    src/app/commands.cpp
+    src/app/workspace.cpp
+    src/app/settings.cpp
+    src/app/icons.cpp
+    src/app/picker.cpp
     src/editor/buffer.cpp
     src/editor/code_editor.cpp
     src/editor/editing.cpp
@@ -29,7 +36,15 @@ add_library(workbench STATIC
 target_include_directories(workbench PUBLIC src)
 target_link_libraries(workbench PUBLIC Qt6::Widgets Qt6::Concurrent PkgConfig::VTERM)
 target_compile_options(workbench PRIVATE -Wall -Wextra -Wpedantic)
-install(TARGETS workbench ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+add_executable(cppcode MACOSX_BUNDLE src/app/main.cpp)
+target_link_libraries(cppcode PRIVATE workbench)
+set_target_properties(cppcode PROPERTIES
+    MACOSX_BUNDLE_BUNDLE_NAME "CppCode"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "dev.kexi.cppcode"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+)
+install(TARGETS cppcode BUNDLE DESTINATION Applications RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(APPLE)
     option(CPPCODE_METAL4 "Use Metal 4 when available on this device" ON)
     if(CPPCODE_METAL4)
@@ -55,4 +70,5 @@ if(BUILD_TESTING)
     cppcode_test(core_test)
     cppcode_test(canvas_test)
     cppcode_test(editor_test)
+    cppcode_test(workbench_test)
 endif()

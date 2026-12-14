@@ -1,4 +1,5 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
 
 # 利用可能なコマンドを表示する
 default:
@@ -8,9 +9,13 @@ default:
 configure-build:
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 
-# C++ ライブラリとテストをビルドする
+# エディタとテストをビルドする
 build-app: configure-build
     cmake --build build --parallel 6
+
+# フォルダーやファイルを指定してエディタを起動する
+run-app *args: build-app
+    {{ if os() == "macos" { "./build/cppcode.app/Contents/MacOS/cppcode" } else { "./build/cppcode" } }} "$@"
 
 # テストを実行する
 test-app: build-app
