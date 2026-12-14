@@ -51,6 +51,8 @@
               ninja
             ]
             ++ lib.optionals stdenv.hostPlatform.isLinux [
+              # clang-tools alone leaves single-file builds using the host's linker and runtime.
+              llvmPackages.clang
               stdenv.cc
               llvmPackages.lldb
             ];
