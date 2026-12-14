@@ -19,6 +19,12 @@ add_library(workbench STATIC
     src/core/process.cpp
     src/core/protocol.cpp
     src/platform/canvas.cpp
+    src/app/theme.cpp
+    src/editor/buffer.cpp
+    src/editor/code_editor.cpp
+    src/editor/editing.cpp
+    src/editor/highlighter.cpp
+    src/editor/render.cpp
 )
 target_include_directories(workbench PUBLIC src)
 target_link_libraries(workbench PUBLIC Qt6::Widgets Qt6::Concurrent PkgConfig::VTERM)
@@ -48,4 +54,5 @@ if(BUILD_TESTING)
     endfunction()
     cppcode_test(core_test)
     cppcode_test(canvas_test)
+    cppcode_test(editor_test)
 endif()

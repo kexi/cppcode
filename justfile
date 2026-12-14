@@ -19,6 +19,7 @@ test-app: build-app
 # GPU が認識できない場合も失敗として Metal 4 の描画結果を比較する
 test-metal: build-app
     CPPCODE_REQUIRE_METAL=1 ctest --test-dir build -R '^canvas_test$' --verbose
+    QT_QPA_PLATFORM=cocoa CPPCODE_REQUIRE_METAL=1 ./build/editor_test nativeMetalViewport
 
 # フォーマッターを全言語に適用する
 format-code:
